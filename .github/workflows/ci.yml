@@ -64,6 +64,10 @@ jobs:
       - name: Type check
         run: pnpm run typecheck
 
+      # Bug-finding rules only (see backend/eslint.config.js); style is left to Prettier.
+      - name: Lint
+        run: pnpm run lint
+
       # Runs the unit project and the integration project (real HTTP against the
       # Postgres service above). Fails if the app cannot boot or the DB is unreachable.
       - name: Tests with coverage
