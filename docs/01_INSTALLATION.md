@@ -198,8 +198,8 @@ DB_ROOT_PASSWORD=root_password              # For Docker setup
 # === Application ===
 PORT=3000                                   # Web port
 API_PORT=3001                               # API port
-NODE_ENV=development|production             # Environment
-JWT_SECRET=your_secret_key_here             # Must be 32+ chars
+NODE_ENV=development|production             # Environment; set it explicitly (see JWT_SECRET)
+JWT_SECRET=your_secret_key_here             # Must be 32+ chars unless NODE_ENV is development or test
 
 # === Features ===
 ENABLE_OAUTH=true                           # Google/GitHub login
