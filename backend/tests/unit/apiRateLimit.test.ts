@@ -16,6 +16,13 @@ describe('parseApiRateLimits', () => {
     }
   });
 
+  it('allows 60 chat messages per user per day by default (fair use), and the limit stays configurable', () => {
+    expect(DEFAULT_API_RATE_LIMITS.chatPerDay).toBe(60);
+    expect(parseApiRateLimits({}).chatPerDay).toBe(60);
+    expect(parseApiRateLimits({ CHAT_MAX_PER_DAY: '120' }).chatPerDay).toBe(120);
+    expect(parseApiRateLimits({ CHAT_MAX_PER_DAY: '20' }).chatPerDay).toBe(20);
+  });
+
   it('reads each limit from its environment variable', () => {
     const limits = parseApiRateLimits({
       RATE_LIMIT_IP_PER_MINUTE: '500',

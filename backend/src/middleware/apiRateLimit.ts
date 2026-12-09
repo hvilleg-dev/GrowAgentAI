@@ -12,7 +12,8 @@ import { MAX_CHAT_MESSAGE_LENGTH } from '@/utils/validators';
  * - ipPerMinute:   every request of one client address, authenticated or not (floods).
  * - userPerMinute: every authenticated request of one user, across sessions, chat, goals and feedback.
  * - chatPerMinute: messages one user can send to the coach per minute. Each one calls the model.
- * - chatPerDay:    messages one user can send in 24 hours (counts only requests that were accepted).
+ * - chatPerDay:    messages one user can send in 24 hours (counts only requests that were accepted). The default is a
+ *                  fair-use budget of 60; CHAT_MAX_PER_DAY changes it.
  *
  * The two chat budgets exist because each message calls the model. A message that the pattern layer of the
  * safety protocol recognises as RISK or IMMINENT is answered with a predefined reply and never calls the
@@ -33,7 +34,7 @@ export const DEFAULT_API_RATE_LIMITS: ApiRateLimits = {
   ipPerMinute: 300,
   userPerMinute: 120,
   chatPerMinute: 10,
-  chatPerDay: 200
+  chatPerDay: 60
 };
 
 const ENV_NAMES: Record<keyof ApiRateLimits, string> = {

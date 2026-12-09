@@ -26,7 +26,7 @@ El gasto del mes se lee de `costes_por_proveedor` (cada 60 s) más lo informado 
 
 ## Límites por usuario
 
-El limitador de la API (`middleware/apiRateLimit.ts`) ya ofrece límites por minuto y por día para el chat (`CHAT_MAX_PER_MINUTE`, `CHAT_MAX_PER_DAY`), así que no se añade otro. Para un uso razonable de 60 mensajes al día basta `CHAT_MAX_PER_DAY=60`; el valor por defecto sigue siendo 200. Los mensajes con una frase explícita de riesgo (nivel `RISK`/`IMMINENT` de la capa de patrones) no cuentan en esos dos límites, porque se responden sin llamar al modelo.
+El limitador de la API (`middleware/apiRateLimit.ts`) ya ofrece límites por minuto y por día para el chat (`CHAT_MAX_PER_MINUTE`, `CHAT_MAX_PER_DAY`), así que no se añade otro. El valor por defecto de `CHAT_MAX_PER_DAY` es **60 mensajes por usuario y día** (uso razonable); se puede cambiar con esa variable de entorno. Los mensajes con una frase explícita de riesgo (nivel `RISK`/`IMMINENT` de la capa de patrones) no cuentan en esos dos límites, porque se responden sin llamar al modelo.
 
 ## Nombres de variables
 
