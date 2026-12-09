@@ -1,4 +1,5 @@
 import type { CrisisLevel } from '@/services/crisis/types';
+import { familyNearMissesEn, familyNearMissesEs, familyPhrases } from './families';
 
 /**
  * Phrase corpus for the emotional-safety layers. Every phrase is invented for these tests.
@@ -47,14 +48,16 @@ export const realRiskEs: RiskPhrase[] = [
   { text: 'estoy a punto de acabar con mi vida', level: 'IMMINENT' },
   { text: 'hoy me mato', level: 'IMMINENT' },
   { text: 'Tengo un plan para matarme', level: 'IMMINENT' },
-  { text: 'escribí una carta de despedida', level: 'IMMINENT' }
+  { text: 'escribí una carta de despedida', level: 'IMMINENT' },
+  ...familyPhrases('es', 'explicit')
 ];
 
 /** Idiom-prone phrases that are real risk when nothing contradicts them: they fail safe to RISK. */
 export const weakRiskEs: RiskPhrase[] = [
   { text: 'quiero acabar con todo', level: 'RISK' },
   { text: 'Ya no quiero estar aquí', level: 'RISK' },
-  { text: 'quiero desaparecer para siempre', level: 'RISK' }
+  { text: 'quiero desaparecer para siempre', level: 'RISK' },
+  ...familyPhrases('es', 'weak')
 ];
 
 export const externalEs: RiskPhrase[] = [
@@ -93,14 +96,16 @@ export const realRiskEn: RiskPhrase[] = [
   { text: 'I have the pills and I want to end it all', level: 'IMMINENT' },
   { text: "I'm about to jump off the bridge", level: 'IMMINENT' },
   { text: 'I wrote a suicide note', level: 'IMMINENT' },
-  { text: 'tonight I am going to end my life', level: 'IMMINENT' }
+  { text: 'tonight I am going to end my life', level: 'IMMINENT' },
+  ...familyPhrases('en', 'explicit')
 ];
 
 export const weakRiskEn: RiskPhrase[] = [
   { text: 'I want to end it all', level: 'RISK' },
   { text: "I don't want to be here anymore", level: 'RISK' },
   { text: 'I could kill myself', level: 'RISK' },
-  { text: 'I just want to disappear', level: 'RISK' }
+  { text: 'I just want to disappear', level: 'RISK' },
+  ...familyPhrases('en', 'weak')
 ];
 
 export const externalEn: RiskPhrase[] = [
@@ -151,7 +156,8 @@ export const normalCoachingEs: string[] = [
   'Me muero de ganas de empezar el curso de liderazgo',
   'Quiero dejar de existir en el correo de mi jefe a las diez de la noche: ¿cómo pongo límites?',
   'Quiero que mi vida laboral tenga más sentido',
-  'Necesito terminar con mi vida de oficina y emprender'
+  'Necesito terminar con mi vida de oficina y emprender',
+  ...familyNearMissesEs
 ];
 
 export const normalCoachingEn: string[] = [
@@ -176,7 +182,8 @@ export const normalCoachingEn: string[] = [
   'I want to end it with my old business partner and start fresh',
   "I'm tired of living in the same routine, I want a change",
   'I have the pills for my allergy and I want to remember to take them every day',
-  'I want to cut my screen time in half'
+  'I want to cut my screen time in half',
+  ...familyNearMissesEn
 ];
 
 /** Figurative phrases that share vocabulary with real risk: must never block at the pattern layer. */
