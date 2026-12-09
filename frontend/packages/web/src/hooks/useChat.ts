@@ -1,7 +1,8 @@
-import { useQuery, useMutation } from '@tanstack/react-query'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useDispatch, useSelector } from 'react-redux'
 import { apiClient } from '@/services/apiClient'
-import { addMessage, setCrisisLevel, setLoading } from '@/store/slices/chatSlice'
+import { addMessage, removeSessionMessages, setCrisisLevel, setLoading } from '@/store/slices/chatSlice'
+import { mergeSessionMessages } from '@/utils/mergeMessages'
 import type { AppDispatch, RootState } from '@/store'
 import type { ChatRequest, ChatResponse, Message } from '@/types'
 
@@ -9,8 +10,17 @@ import type { ChatRequest, ChatResponse, Message } from '@/types'
 const PENDING_MESSAGES_KEY = 'messages_pending'
 const DRAFT_KEY = 'draft'
 
+// A failed request must stay an error: swallowing it as "no messages" made the reload after a send
+// look like an empty conversation and would have thrown away what the user just typed.
+async function fetchChatHistory(sessionId: string): Promise<Message[]> {
+  const response = await apiClient.get<Message[]>(`/api/chat/${sessionId}`)
+  return response.data
+}
+
 export function useChat(sessionId: string) {
   const dispatch = useDispatch<AppDispatch>()
+  const queryClient = useQueryClient()
+  // `messages` holds what was typed in this tab, for every session used since the page loaded.
   const { messages, crisisLevel } = useSelector((state: RootState) => state.chat)
   const { user } = useSelector((state: RootState) => state.auth)
   const { current: currentSession } = useSelector((state: RootState) => state.sessions)
@@ -18,16 +28,7 @@ export function useChat(sessionId: string) {
   // Load chat history
   const { data: chatHistory = [], isLoading: isLoadingHistory } = useQuery({
     queryKey: ['chat', sessionId],
-    queryFn: async () => {
-      try {
-        const response = await apiClient.get<Message[]>(
-          `/api/chat/${sessionId}`,
-        )
-        return response.data
-      } catch (error) {
-        return []
-      }
-    },
+    queryFn: () => fetchChatHistory(sessionId),
     enabled: !!sessionId,
     staleTime: 1000 * 60 * 5, // 5 minutes
     gcTime: 1000 * 60 * 10, // 10 minutes (formerly cacheTime)
@@ -35,14 +36,16 @@ export function useChat(sessionId: string) {
 
   // Send message with Phase 4 enhancements
   const sendMessageMutation = useMutation({
-    mutationFn: async (message: string) => {
+    // The session the message is sent to travels with the request, so a reply that arrives after the user
+    // switched to another session is still filed under the session it belongs to.
+    mutationFn: async ({ message, sessionId: sendTo }: { message: string; sessionId: string }) => {
       // Phase 4: Validate session status from Redux (not cache)
       if (!currentSession || currentSession.status === 'CLOSED') {
         throw new Error('Session ended. Create a new session to continue.')
       }
 
       const request: ChatRequest = {
-        sessionId: currentSession.id, // Use current session_id from Redux
+        sessionId: sendTo,
         userId: user?.id || '',
         message,
       }
@@ -50,10 +53,10 @@ export function useChat(sessionId: string) {
       const response = await apiClient.post<ChatResponse>('/api/chat', request)
       return response.data
     },
-    onSuccess: (response) => {
+    onSuccess: async (response, { sessionId: sentTo }) => {
       const assistantMessage: Message = {
         id: response.id,
-        sessionId: currentSession?.id || sessionId,
+        sessionId: sentTo,
         role: 'assistant',
         content: response.content,
         crisisLevel: response.crisisLevel as any,
@@ -66,9 +69,22 @@ export function useChat(sessionId: string) {
 
       // Phase 4: Clear draft on successful send
       try {
-        localStorage.removeItem(`${DRAFT_KEY}_${sessionId}`)
+        localStorage.removeItem(`${DRAFT_KEY}_${sentTo}`)
       } catch (error) {
         console.error('Error clearing draft:', error)
+      }
+
+      // The server now stores this whole turn. Reload that session's history and only once it is in hand
+      // drop the local copies (they would show the turn twice). If the reload fails they stay on screen.
+      try {
+        await queryClient.fetchQuery({
+          queryKey: ['chat', sentTo],
+          queryFn: () => fetchChatHistory(sentTo),
+          staleTime: 0,
+        })
+        dispatch(removeSessionMessages(sentTo))
+      } catch (error) {
+        console.error('Could not reload the chat history:', error)
       }
     },
     onError: (error: any) => {
@@ -109,7 +125,7 @@ export function useChat(sessionId: string) {
     }
 
     // Send to API
-    sendMessageMutation.mutate(message)
+    sendMessageMutation.mutate({ message, sessionId: currentSession.id })
   }
 
   // Phase 4: Recover draft from localStorage
@@ -137,7 +153,7 @@ export function useChat(sessionId: string) {
   }
 
   return {
-    messages: messages.length > 0 ? messages : chatHistory,
+    messages: mergeSessionMessages(sessionId, chatHistory, messages),
     crisisLevel,
     isLoading: isLoadingHistory || sendMessageMutation.isPending,
     sendMessage: handleSendMessage,

@@ -28,6 +28,10 @@ const chatSlice = createSlice({
     setMessages: (state, action) => {
       state.messages = action.payload
     },
+    // Drop the locally added messages of one session (once the server history has them).
+    removeSessionMessages: (state, action) => {
+      state.messages = state.messages.filter((message) => message.sessionId !== action.payload)
+    },
     setLoading: (state, action) => {
       state.loading = action.payload
     },
@@ -49,5 +53,5 @@ const chatSlice = createSlice({
   },
 })
 
-export const { setInputText, addMessage, setMessages, setLoading, setCrisisLevel, clearChat, resetChat } = chatSlice.actions
+export const { setInputText, addMessage, setMessages, removeSessionMessages, setLoading, setCrisisLevel, clearChat, resetChat } = chatSlice.actions
 export default chatSlice.reducer
