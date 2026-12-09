@@ -3,7 +3,8 @@ import { ValidationError } from '@/errors/AppError';
 
 export const schemas = {
   createSession: Joi.object({
-    usuarioId: Joi.string().uuid().required(),
+    // Optional: the owner is always the token's user. If sent, it must match (checked by resolveUserId).
+    usuarioId: Joi.string().uuid().optional(),
     objetivo: Joi.string().min(1).max(500).optional(),
     goalId: Joi.string().uuid().optional(),
     tema: Joi.string().optional(),

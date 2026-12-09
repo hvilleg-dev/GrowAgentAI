@@ -4,25 +4,32 @@ import { AppDataSource } from '@/database/db';
 import { Sesion, Usuario } from '@/database/entities';
 import { NotFoundError } from '@/errors/AppError';
 import { validateData, schemas } from '@/utils/validators';
+import { resolveUserId, findOwnedSession, findOwnedGoal } from '@/utils/ownership';
 
 export class SessionController {
   async create(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const body: any = await validateData(req.body, schemas.createSession);
-      console.log('[SessionController.create] validated body:', JSON.stringify(body));
+      // Identity comes from the token; a usuarioId in the body is accepted only if it is the same user.
+      const userId = resolveUserId(req, body.usuarioId);
 
       const usuarioRepo = AppDataSource.getRepository(Usuario);
-      const usuario = await usuarioRepo.findOne({ where: { id: body.usuarioId as string } });
+      const usuario = await usuarioRepo.findOne({ where: { id: userId } });
 
       if (!usuario) {
         throw new NotFoundError('Usuario');
+      }
+
+      // A session can only be linked to one of the caller's own goals.
+      if (body.goalId) {
+        await findOwnedGoal(body.goalId, userId);
       }
 
       // Reject if user already has an open session
       const sesionRepo = AppDataSource.getRepository(Sesion);
       const existingOpen = await sesionRepo
         .createQueryBuilder('s')
-        .where('s."usuarioId" = :uid', { uid: body.usuarioId })
+        .where('s."usuarioId" = :uid', { uid: userId })
         .andWhere("s.status IN ('ACTIVE', 'PAUSED')")
         .getOne();
 
@@ -36,7 +43,7 @@ export class SessionController {
       const expiresAt = new Date(now.getTime() + 45 * 60 * 1000); // 45 minutes
       const values = [
         sesionId,
-        body.usuarioId,
+        userId,
         body.goalId || null,
         'GOAL',
         body.objetivo || null,
@@ -95,17 +102,8 @@ export class SessionController {
 
   async getSession(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const { sesionId } = req.params;
-
-      const sesionRepo = AppDataSource.getRepository(Sesion);
-      const sesion = await sesionRepo.findOne({
-        where: { id: sesionId },
-        relations: ['mensajes', 'alertas']
-      });
-
-      if (!sesion) {
-        throw new NotFoundError('Sesión');
-      }
+      const userId = resolveUserId(req);
+      const sesion = await findOwnedSession(req.params.sesionId, userId, ['mensajes', 'alertas']);
 
       // Ensure session has expiresAt and status set
       if (!sesion.expiresAt && sesion.criadaEn) {
@@ -123,14 +121,8 @@ export class SessionController {
 
   async listSessions(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const { usuarioId } = req.params;
-
-      const usuarioRepo = AppDataSource.getRepository(Usuario);
-      const usuario = await usuarioRepo.findOne({ where: { id: usuarioId } });
-
-      if (!usuario) {
-        throw new NotFoundError('Usuario');
-      }
+      // Only the caller's own sessions: the id in the URL must be the token's user.
+      const usuarioId = resolveUserId(req, req.params.usuarioId);
 
       const sesionRepo = AppDataSource.getRepository(Sesion);
       const sesiones = await sesionRepo.find({
@@ -163,14 +155,8 @@ export class SessionController {
 
   async closeSession(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const { sesionId } = req.params;
-
       const sesionRepo = AppDataSource.getRepository(Sesion);
-      const sesion = await sesionRepo.findOne({ where: { id: sesionId } });
-
-      if (!sesion) {
-        throw new NotFoundError('Sesión');
-      }
+      const sesion = await findOwnedSession(req.params.sesionId, resolveUserId(req));
 
       // Idempotent: if already closed, return current state
       if (sesion.status === 'CLOSED') {
@@ -192,14 +178,8 @@ export class SessionController {
 
   async endSession(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const { sesionId } = req.params;
-
       const sesionRepo = AppDataSource.getRepository(Sesion);
-      const sesion = await sesionRepo.findOne({ where: { id: sesionId } });
-
-      if (!sesion) {
-        throw new NotFoundError('Sesión');
-      }
+      const sesion = await findOwnedSession(req.params.sesionId, resolveUserId(req));
 
       sesion.finalizadaEn = new Date();
       sesion.actualizadaEn = new Date();
@@ -214,15 +194,9 @@ export class SessionController {
 
   async deleteSession(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const { sesionId } = req.params;
-
       const sesionRepo = AppDataSource.getRepository(Sesion);
-      const sesion = await sesionRepo.findOne({ where: { id: sesionId } });
-
-      if (!sesion) {
-        res.status(404).json({ error: 'Sesión not found' });
-        return;
-      }
+      const sesion = await findOwnedSession(req.params.sesionId, resolveUserId(req));
+      const sesionId = sesion.id;
 
       // Prevent deleting an open session
       if (sesion.status === 'ACTIVE' || sesion.status === 'PAUSED') {
@@ -253,7 +227,6 @@ export class SessionController {
 
   async updateSessionStatus(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const { sesionId } = req.params;
       const { status } = req.body;
 
       if (!['ACTIVE', 'PAUSED', 'CLOSED'].includes(status)) {
@@ -262,11 +235,7 @@ export class SessionController {
       }
 
       const sesionRepo = AppDataSource.getRepository(Sesion);
-      const sesion = await sesionRepo.findOne({ where: { id: sesionId } });
-
-      if (!sesion) {
-        throw new NotFoundError('Sesión');
-      }
+      const sesion = await findOwnedSession(req.params.sesionId, resolveUserId(req));
 
       sesion.status = status;
       if (status === 'CLOSED') {
@@ -284,14 +253,8 @@ export class SessionController {
 
   async pauseSession(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const { sesionId } = req.params;
-
       const sesionRepo = AppDataSource.getRepository(Sesion);
-      const sesion = await sesionRepo.findOne({ where: { id: sesionId } });
-
-      if (!sesion) {
-        throw new NotFoundError('Sesión');
-      }
+      const sesion = await findOwnedSession(req.params.sesionId, resolveUserId(req));
 
       sesion.status = 'PAUSED';
       sesion.pausedAt = new Date();
@@ -307,14 +270,8 @@ export class SessionController {
 
   async resumeSession(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const { sesionId } = req.params;
-
       const sesionRepo = AppDataSource.getRepository(Sesion);
-      const sesion = await sesionRepo.findOne({ where: { id: sesionId } });
-
-      if (!sesion) {
-        throw new NotFoundError('Sesión');
-      }
+      const sesion = await findOwnedSession(req.params.sesionId, resolveUserId(req));
 
       if (sesion.pausedAt) {
         const pauseDuration = new Date().getTime() - new Date(sesion.pausedAt).getTime();
@@ -335,16 +292,10 @@ export class SessionController {
 
   async getActiveDeviceSession(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const { usuarioId } = req.params;
+      // Only the caller's own sessions: the id in the URL must be the token's user.
+      const usuarioId = resolveUserId(req, req.params.usuarioId);
       // Frontend sends currentDeviceId as a query param (?currentDeviceId=...) on a GET request
       const currentDeviceId = (req.query?.currentDeviceId as string) || null;
-
-      const usuarioRepo = AppDataSource.getRepository(Usuario);
-      const usuario = await usuarioRepo.findOne({ where: { id: usuarioId } });
-
-      if (!usuario) {
-        throw new NotFoundError('Usuario');
-      }
 
       const sesionRepo = AppDataSource.getRepository(Sesion);
       // Include PAUSED sessions — they are still "active" from the multi-device conflict perspective
@@ -400,15 +351,10 @@ export class SessionController {
 
   async pauseOtherDeviceSession(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const { sesionId } = req.params;
       const { deviceId, newDeviceId } = req.body; // deviceId = old owner (PC), newDeviceId = new owner (phone)
 
       const sesionRepo = AppDataSource.getRepository(Sesion);
-      const sesion = await sesionRepo.findOne({ where: { id: sesionId } });
-
-      if (!sesion) {
-        throw new NotFoundError('Sesión');
-      }
+      const sesion = await findOwnedSession(req.params.sesionId, resolveUserId(req));
 
       if (sesion.deviceId !== deviceId) {
         res.status(400).json({ error: 'Device ID mismatch - cannot pause session from different device' });

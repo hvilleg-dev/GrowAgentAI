@@ -43,16 +43,19 @@ describe('Chat', () => {
     AppDataSource.query('SELECT rol, contenido, proveedor, etapa FROM mensajes WHERE "sesionId" = $1 ORDER BY "criadoEn" ASC', [sessionId]);
 
   describe('request validation', () => {
-    it('requires sessionId, userId and message', async () => {
-      const res = await request(app).post('/api/chat').set(bearer(user.token)).send({ sessionId });
-      expect(res.status).toBe(400);
+    it('requires sessionId and message', async () => {
+      const noMessage = await request(app).post('/api/chat').set(bearer(user.token)).send({ sessionId });
+      const noSession = await request(app).post('/api/chat').set(bearer(user.token)).send({ message: 'hola' });
+      expect(noMessage.status).toBe(400);
+      expect(noSession.status).toBe(400);
     });
 
-    it('404s for an unknown user or session', async () => {
-      const unknownUser = await send('hola', { userId: '00000000-0000-0000-0000-000000000000' });
+    it('refuses a userId that is not the caller, and 404s for an unknown session', async () => {
+      const otherUser = await send('hola', { userId: '00000000-0000-0000-0000-000000000000' });
       const unknownSession = await send('hola', { sessionId: '00000000-0000-0000-0000-000000000000' });
-      expect(unknownUser.status).toBe(404);
+      expect(otherUser.status).toBe(403);
       expect(unknownSession.status).toBe(404);
+      expect(provider.calls).toHaveLength(0);
     });
   });
 
