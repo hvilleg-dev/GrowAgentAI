@@ -1,5 +1,7 @@
 import { Client } from 'pg';
 import { AppDataSource, initializeDatabase, closeDatabase } from '@/database/db';
+import { AddConsumedTwoFactorTokens1796840534163 } from '@/database/migrations/1796840534163-AddConsumedTwoFactorTokens';
+import { AddKnowledgeChunkContentHash1796842809967 } from '@/database/migrations/1796842809967-AddKnowledgeChunkContentHash';
 import { getTestDatabaseUrl } from '../setup/testDatabase';
 
 const ENTITY_TABLES = [
@@ -24,9 +26,8 @@ const PROGRESS_TABLES = [
   'analytics_events'
 ];
 
-const ALL_MIGRATIONS = [
-  'Baseline1796688000000',
-  'AddKnowledgeChunks1796688000001',
+// The Progress Engine migrations are the last three, in this order.
+const PROGRESS_MIGRATIONS = [
   'AddCommitments1796848933821',
   'AddMilestonesAndCheckIns1796848935508',
   'AddInsightsSnapshotsAndAnalytics1796848937218'
@@ -51,6 +52,14 @@ const tableExists = async (name: string): Promise<boolean> =>
 const appliedMigrations = async (): Promise<string[]> =>
   (await AppDataSource.query('SELECT name FROM migraciones_typeorm ORDER BY id')).map((row: { name: string }) => row.name);
 
+const MIGRATION_NAMES = [
+  'Baseline1796688000000',
+  'AddKnowledgeChunks1796688000001',
+  'AddConsumedTwoFactorTokens1796840534163',
+  'AddKnowledgeChunkContentHash1796842809967',
+  ...PROGRESS_MIGRATIONS
+];
+
 const unit = (index: number): string => `[${Array.from({ length: 1536 }, (_, i) => (i === index ? 1 : 0)).join(',')}]`;
 
 describe('Database migrations', () => {
@@ -69,10 +78,10 @@ describe('Database migrations', () => {
   });
 
   it('builds the complete schema from an empty database and records the migrations', async () => {
-    for (const table of [...ENTITY_TABLES, ...PROGRESS_TABLES, 'knowledge_chunks', 'migraciones_typeorm']) {
+    for (const table of [...ENTITY_TABLES, ...PROGRESS_TABLES, 'knowledge_chunks', 'consumed_two_factor_tokens', 'migraciones_typeorm']) {
       expect({ table, exists: await tableExists(table) }).toEqual({ table, exists: true });
     }
-    expect(await appliedMigrations()).toEqual(ALL_MIGRATIONS);
+    expect(await appliedMigrations()).toEqual(MIGRATION_NAMES);
   });
 
   it('matches the entities exactly: an entity changed without a migration fails here', async () => {
@@ -87,10 +96,10 @@ describe('Database migrations', () => {
 
   describe('Progress Engine migrations (F3.1)', () => {
     it('every one can be reverted, which removes exactly what it created, and re-applied with no drift', async () => {
-      for (let i = 0; i < 3; i += 1) {
+      for (let i = 0; i < PROGRESS_MIGRATIONS.length; i += 1) {
         await AppDataSource.undoLastMigration({ transaction: 'all' });
       }
-      expect(await appliedMigrations()).toEqual(ALL_MIGRATIONS.slice(0, 2));
+      expect(await appliedMigrations()).toEqual(MIGRATION_NAMES.slice(0, -PROGRESS_MIGRATIONS.length));
       for (const table of PROGRESS_TABLES) {
         expect({ table, exists: await tableExists(table) }).toEqual({ table, exists: false });
       }
@@ -102,7 +111,7 @@ describe('Database migrations', () => {
       }
 
       const reapplied = await AppDataSource.runMigrations({ transaction: 'all' });
-      expect(reapplied.map(migration => migration.name)).toEqual(ALL_MIGRATIONS.slice(2));
+      expect(reapplied.map(migration => migration.name)).toEqual(PROGRESS_MIGRATIONS);
       expect((await AppDataSource.driver.createSchemaBuilder().log()).upQueries).toHaveLength(0);
     });
 
@@ -146,7 +155,7 @@ describe('Database migrations', () => {
       await AppDataSource.query('TRUNCATE knowledge_chunks');
       const insert = (archivo: string, vector: string, idioma = 'es') =>
         AppDataSource.query(
-          'INSERT INTO knowledge_chunks (archivo, seccion, contenido, tokens, vector, idioma) VALUES ($1, $2, $3, $4, $5::vector, $6)',
+          'INSERT INTO knowledge_chunks (archivo, seccion, contenido, tokens, vector, idioma, content_hash) VALUES ($1, $2, $3, $4, $5::vector, $6, md5($3))',
           [archivo, 's', `contenido ${archivo}`, 10, vector, idioma]
         );
       await insert('near.md', unit(0));
@@ -163,6 +172,97 @@ describe('Database migrations', () => {
     });
   });
 
+  describe('knowledge_chunks content_hash (F2.6)', () => {
+    const migration = new AddKnowledgeChunkContentHash1796842809967();
+    const insertLegacy = (archivo: string, seccion: string | null, contenido: string) =>
+      AppDataSource.query(
+        'INSERT INTO knowledge_chunks (archivo, seccion, contenido, tokens, idioma) VALUES ($1, $2, $3, 10, $4)',
+        [archivo, seccion, contenido, 'es']
+      );
+    const withQueryRunner = async (body: (queryRunner: ReturnType<typeof AppDataSource.createQueryRunner>) => Promise<void>) => {
+      const queryRunner = AppDataSource.createQueryRunner();
+      try {
+        await body(queryRunner);
+      } finally {
+        await queryRunner.release();
+      }
+    };
+
+    it('adds a NOT NULL content_hash and the unique key to the table', async () => {
+      const [column] = await AppDataSource.query(
+        "SELECT is_nullable FROM information_schema.columns WHERE table_name = 'knowledge_chunks' AND column_name = 'content_hash'"
+      );
+      expect(column.is_nullable).toBe('NO');
+      const [constraint] = await AppDataSource.query(
+        "SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conname = 'uq_knowledge_chunks_content'"
+      );
+      expect(constraint.def).toBe('UNIQUE (idioma, archivo, seccion, content_hash)');
+    });
+
+    it('works on an empty table: it can be reverted and applied again', async () => {
+      await AppDataSource.query('TRUNCATE knowledge_chunks');
+      await withQueryRunner(async queryRunner => {
+        await migration.down(queryRunner);
+        const columns = await AppDataSource.query("SELECT 1 FROM information_schema.columns WHERE table_name = 'knowledge_chunks' AND column_name = 'content_hash'");
+        expect(columns).toHaveLength(0);
+
+        await migration.up(queryRunner);
+        await migration.up(queryRunner); // idempotent
+        const restored = await AppDataSource.query("SELECT 1 FROM pg_constraint WHERE conname = 'uq_knowledge_chunks_content'");
+        expect(restored).toHaveLength(1);
+      });
+    });
+
+    it('works on a populated table: backfills md5, collapses exact copies and keeps everything else', async () => {
+      await AppDataSource.query('TRUNCATE knowledge_chunks');
+      await withQueryRunner(async queryRunner => {
+        await migration.down(queryRunner); // the table as the previous release left it
+        await insertLegacy('a.md', 'Uno', 'mismo texto');
+        await insertLegacy('a.md', 'Uno', 'mismo texto'); // the earlier seeder run twice
+        await insertLegacy('a.md', 'Uno', 'mismo texto');
+        await insertLegacy('a.md', 'Dos', 'mismo texto'); // same text, other section: kept
+        await insertLegacy('b.md', 'Uno', 'mismo texto'); // same text, other file: kept
+        await insertLegacy('a.md', null, 'sin seccion');
+        await insertLegacy('a.md', null, 'sin seccion'); // copies with no section collapse too
+
+        await migration.up(queryRunner);
+      });
+
+      const rows = await AppDataSource.query('SELECT archivo, seccion, contenido, content_hash FROM knowledge_chunks ORDER BY archivo, seccion NULLS LAST, contenido');
+      expect(rows).toHaveLength(4); // a.md/Uno, a.md/Dos, b.md/Uno and the section-less one
+      expect(await AppDataSource.query('SELECT 1 FROM knowledge_chunks WHERE content_hash IS DISTINCT FROM md5(contenido)')).toHaveLength(0);
+      await AppDataSource.query('TRUNCATE knowledge_chunks');
+    });
+  });
+
+  describe('consumed_two_factor_tokens', () => {
+    it('can be reverted and applied again without touching other tables', async () => {
+      const queryRunner = AppDataSource.createQueryRunner();
+      try {
+        const migration = new AddConsumedTwoFactorTokens1796840534163();
+        await migration.down(queryRunner);
+        expect(await tableExists('consumed_two_factor_tokens')).toBe(false);
+        expect(await tableExists('usuarios')).toBe(true);
+
+        await migration.up(queryRunner);
+        await migration.up(queryRunner); // idempotent
+        expect(await tableExists('consumed_two_factor_tokens')).toBe(true);
+      } finally {
+        await queryRunner.release();
+      }
+    });
+
+    it('accepts a token id once: the second insert of the same id conflicts', async () => {
+      const insert = () =>
+        AppDataSource.query(
+          `INSERT INTO consumed_two_factor_tokens (jti, "expiresAt") VALUES ('00000000-0000-4000-8000-0000000000aa', NOW() + INTERVAL '5 minutes') ON CONFLICT (jti) DO NOTHING RETURNING jti`
+        );
+      expect(await insert()).toHaveLength(1);
+      expect(await insert()).toHaveLength(0);
+      await AppDataSource.query('TRUNCATE consumed_two_factor_tokens');
+    });
+  });
+
   describe('a database that already has the schema (production)', () => {
     it('keeps the data, records the baseline, and only adds what is missing', async () => {
       await AppDataSource.query(
@@ -170,7 +270,7 @@ describe('Database migrations', () => {
       );
       // Production today: tables built by synchronize, no migration history, no knowledge_chunks and
       // none of the Progress Engine tables.
-      for (let i = 0; i < 3; i += 1) {
+      for (let i = 0; i < PROGRESS_MIGRATIONS.length; i += 1) {
         await AppDataSource.undoLastMigration({ transaction: 'all' });
       }
       await AppDataSource.query('DELETE FROM migraciones_typeorm');
@@ -178,7 +278,7 @@ describe('Database migrations', () => {
 
       const applied = await AppDataSource.runMigrations({ transaction: 'all' });
 
-      expect(applied.map(migration => migration.name)).toEqual(ALL_MIGRATIONS);
+      expect(applied.map(migration => migration.name)).toEqual(MIGRATION_NAMES);
       expect((await AppDataSource.query('SELECT COUNT(*)::int AS n FROM usuarios'))[0].n).toBe(1);
       expect(await tableExists('knowledge_chunks')).toBe(true);
       for (const table of PROGRESS_TABLES) {

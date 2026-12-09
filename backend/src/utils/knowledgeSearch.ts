@@ -1,5 +1,7 @@
 import OpenAI from 'openai';
+import * as Sentry from '@sentry/node';
 import { AppDataSource } from '@/database/db';
+import { getEmbeddingModel } from '@/config/embeddings';
 import logger from './logger';
 
 let openai: OpenAI | null = null;
@@ -39,13 +41,38 @@ async function getEmbedding(text: string): Promise<number[]> {
 
   const client = getOpenAIClient();
   const response = await client.embeddings.create({
-    model: 'text-embedding-3-small',
+    model: getEmbeddingModel(),
     input: text
   });
 
   const embedding = response.data[0].embedding;
   embeddingCache.set(cacheKey, embedding);
   return embedding;
+}
+
+const UNDEFINED_TABLE = '42P01';
+
+/**
+ * A failed search must not go unnoticed: the chat keeps working without RAG context, but an
+ * operator has to find out that retrieval is down (error log + Sentry event). Nothing derived
+ * from the user's message is reported: not the text, not the query parameters.
+ */
+function reportSearchFailure(error: unknown, idioma: string, topK: number): void {
+  const failure = error as { code?: string; message?: string; driverError?: { code?: string; message?: string } } | null;
+  const code = failure?.driverError?.code ?? failure?.code;
+  const reason = code === UNDEFINED_TABLE ? 'table_missing' : 'query_failed';
+  const detail = (failure?.driverError?.message ?? failure?.message ?? 'unknown error').slice(0, 200);
+
+  logger.error(
+    reason === 'table_missing'
+      ? 'Knowledge search failed: knowledge_chunks does not exist (run the migrations). Continuing without RAG context.'
+      : 'Knowledge search failed. Continuing without RAG context.',
+    { reason, code, detail, idioma, topK }
+  );
+
+  const event = new Error(`Knowledge search failed (${reason}${code ? `, ${code}` : ''}): ${detail}`);
+  event.name = 'KnowledgeSearchError';
+  Sentry.captureException(event, { tags: { component: 'rag', reason }, extra: { idioma, topK } });
 }
 
 export async function searchKnowledge(
@@ -75,7 +102,7 @@ export async function searchKnowledge(
       similarity: row.similarity
     }));
   } catch (error) {
-    logger.warn('Knowledge search failed:', error);
+    reportSearchFailure(error, idioma, topK);
     return [];
   }
 }
