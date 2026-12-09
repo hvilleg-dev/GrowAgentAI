@@ -35,7 +35,7 @@ export default class ErrorBoundary extends React.Component<Props, State> {
             <p className="text-gray-600 mb-4">
               We encountered an unexpected error. Please try refreshing the page.
             </p>
-            {process.env.NODE_ENV === 'development' && this.state.error && (
+            {import.meta.env.MODE === 'development' && this.state.error && (
               <details className="mt-4 text-left bg-red-50 p-3 rounded text-sm">
                 <summary className="cursor-pointer font-medium text-red-700">
                   Error details

@@ -64,7 +64,9 @@ export const register = createAsyncThunk(
         password,
         name,
       })
-      localStorage.setItem('token', response.data.token)
+      if (response.data.token) {
+        localStorage.setItem('token', response.data.token)
+      }
       localStorage.setItem('user', JSON.stringify(response.data.user))
       return response.data
     } catch (error: any) {
@@ -78,7 +80,7 @@ export const register = createAsyncThunk(
 
 export const logout = createAsyncThunk(
   'auth/logout',
-  async (_, { rejectWithValue, dispatch }) => {
+  async (_, { dispatch }) => {
     try {
       await apiClient.post('/api/auth/logout')
 
@@ -170,7 +172,7 @@ const authSlice = createSlice({
       })
       .addCase(register.fulfilled, (state, action: PayloadAction<AuthResponse>) => {
         state.loading = false
-        state.token = action.payload.token
+        state.token = action.payload.token ?? null
         state.user = action.payload.user
       })
       .addCase(register.rejected, (state, action) => {
@@ -187,7 +189,7 @@ const authSlice = createSlice({
 
 // Phase 5: Middleware for post-login session sync
 export const loginWithSessionSync = (email: string, password: string) => {
-  return async (dispatch: any, getState: any) => {
+  return async (dispatch: any) => {
     const result = await dispatch(login({ email, password }))
     if (login.fulfilled.match(result)) {
       // After successful login, dispatch action to load and sync sessions

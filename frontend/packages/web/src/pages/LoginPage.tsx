@@ -15,7 +15,7 @@ export default function LoginPage() {
   const [show2FAModal, setShow2FAModal] = useState(false)
   const [twoFAError, setTwoFAError] = useState('')
   const [verifying2FA, setVerifying2FA] = useState(false)
-  const [tempUser, setTempUser] = useState<any>(null)
+  const [, setTempUser] = useState<any>(null)
   // Short-lived token (5 min) issued after the password step; the only thing that authorises verify-2fa
   const [tempToken, setTempToken] = useState<string | null>(null)
 

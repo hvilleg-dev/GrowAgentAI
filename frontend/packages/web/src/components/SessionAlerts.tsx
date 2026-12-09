@@ -11,15 +11,13 @@ interface SessionAlertsProps {
 }
 
 const WARNING_THRESHOLD = 2 * 60 * 1000 // 2 minutes
-const INACTIVITY_THRESHOLD = 15 * 60 * 1000 // 15 minutes
-const INACTIVITY_WARNING_THRESHOLD = 20 * 60 * 1000 // Show warning at 15min mark
 
 export function useSessionAlerts({
   remainingMs,
   isTimerRunning,
   sessionStatus,
 }: SessionAlertsProps) {
-  const { notifyWarning, notifyInfo, notifyError } = useNotification()
+  const { notifyWarning, notifyInfo } = useNotification()
   const { current: currentSession } = useSelector((state: RootState) => state.sessions)
   const [lastWarningTime, setLastWarningTime] = useState<number>(0)
   const [networkLossNotificationId, setNetworkLossNotificationId] = useState<string | null>(null)
@@ -33,7 +31,6 @@ export function useSessionAlerts({
   // Stable callback refs to prevent infinite loops
   const stableNotifyWarning = useCallback(notifyWarning, [])
   const stableNotifyInfo = useCallback(notifyInfo, [])
-  const stableNotifyError = useCallback(notifyError, [])
 
   // Phase 6: 2-minute warning before session ends
   useEffect(() => {

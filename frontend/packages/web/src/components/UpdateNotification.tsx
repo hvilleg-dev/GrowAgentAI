@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
 export const UpdateNotification = () => {
-  const [updateAvailable, setUpdateAvailable] = useState(false)
+  const [, setUpdateAvailable] = useState(false)
   const [updateDownloaded, setUpdateDownloaded] = useState(false)
 
   useEffect(() => {

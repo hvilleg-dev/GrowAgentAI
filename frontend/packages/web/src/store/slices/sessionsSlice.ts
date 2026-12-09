@@ -48,7 +48,7 @@ const sessionsSlice = createSlice({
       if (session) {
         session.status = status
       }
-      if (state.current?.id === sessionId) {
+      if (state.current && state.current.id === sessionId) {
         state.current.status = status
       }
     },
