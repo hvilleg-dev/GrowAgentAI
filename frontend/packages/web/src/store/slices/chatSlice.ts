@@ -1,18 +1,28 @@
 import { createSlice } from '@reduxjs/toolkit'
-import type { Message, CrisisLevel } from '@/types'
+import type { PayloadAction } from '@reduxjs/toolkit'
+import type { Message, CrisisLevel, SafetyInfo } from '@/types'
+import { mergeCrisis } from '@/utils/safetyState'
+
+/** What the chat knows about the emotional-safety state of ONE session. */
+export interface SessionCrisis {
+  level: CrisisLevel
+  /** Present when the last safety reply came with its help resources (RISK / IMMINENT). */
+  safety?: SafetyInfo
+}
 
 interface ChatState {
   messages: Message[]
   inputText: string
   loading: boolean
-  crisisLevel: CrisisLevel | null
+  /** Per session: a session's state must never show up in another session. */
+  crisisBySession: Record<string, SessionCrisis>
 }
 
 const initialState: ChatState = {
   messages: [],
   inputText: '',
   loading: false,
-  crisisLevel: null,
+  crisisBySession: {},
 }
 
 const chatSlice = createSlice({
@@ -35,23 +45,24 @@ const chatSlice = createSlice({
     setLoading: (state, action) => {
       state.loading = action.payload
     },
-    setCrisisLevel: (state, action) => {
-      state.crisisLevel = action.payload
+    setSessionCrisis: (state, action: PayloadAction<{ sessionId: string; crisis: SessionCrisis }>) => {
+      const { sessionId, crisis } = action.payload
+      state.crisisBySession[sessionId] = mergeCrisis(state.crisisBySession[sessionId], crisis)
     },
     clearChat: (state) => {
       state.messages = []
       state.inputText = ''
-      state.crisisLevel = null
+      state.crisisBySession = {}
     },
     resetChat: (state) => {
       // Reset to initial state (called during logout)
       state.messages = []
       state.inputText = ''
       state.loading = false
-      state.crisisLevel = null
+      state.crisisBySession = {}
     },
   },
 })
 
-export const { setInputText, addMessage, setMessages, removeSessionMessages, setLoading, setCrisisLevel, clearChat, resetChat } = chatSlice.actions
+export const { setInputText, addMessage, setMessages, removeSessionMessages, setLoading, setSessionCrisis, clearChat, resetChat } = chatSlice.actions
 export default chatSlice.reducer

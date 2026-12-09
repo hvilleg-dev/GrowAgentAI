@@ -210,7 +210,8 @@
     "lowRisk": "Riesgo Bajo",
     "mediumRisk": "Riesgo Medio",
     "highRisk": "Riesgo Alto",
-    "criticalRisk": "Riesgo Crítico"
+    "criticalRisk": "Riesgo Crítico",
+    "noRisk": "Sin riesgo"
   },
   "instructions": {
     "title": "Instrucciones",
@@ -278,6 +279,36 @@
     },
     "REVIEW": {
       "label": "Revisar"
+    }
+  },
+  "safety": {
+    "imminent": {
+      "title": "Tu seguridad es lo más importante ahora",
+      "body": "Si estás en peligro inmediato, llama ahora a emergencias o pide a alguien cercano que esté contigo."
+    },
+    "risk": {
+      "title": "No tienes que pasar por esto solo/a",
+      "body": "Hay personas preparadas para escucharte ahora mismo. Puedes contactarlas gratis y de forma confidencial."
+    },
+    "emergencyHeading": "Emergencias",
+    "linesHeading": "Líneas de ayuda",
+    "hours": "Disponible: {{hours}}",
+    "textTo": "Por mensaje de texto: escribe «{{keyword}}» al {{number}}",
+    "chat": "Chat en línea",
+    "directoryLead": "Más líneas de ayuda en todo el mundo:",
+    "contactEmergency": "Llama al número de emergencias de tu país."
+  },
+  "country": {
+    "label": "País",
+    "optional": "(opcional)",
+    "help": "Solo se usa para mostrarte las líneas de ayuda de tu país si alguna vez las necesitas.",
+    "other": "Otro / prefiero no indicarlo",
+    "names": {
+      "PE": "Perú",
+      "MX": "México",
+      "CL": "Chile",
+      "ES": "España",
+      "US": "Estados Unidos"
     }
   }
 }

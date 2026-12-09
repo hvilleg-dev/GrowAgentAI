@@ -10,6 +10,8 @@ import { useSessionTimer } from '@/hooks/useSessionTimer'
 import { setCurrentSession, setLastActivity } from '@/store/slices/sessionsSlice'
 import { useNotification } from '@/hooks/useNotification'
 import CrisisIndicator from '@/components/CrisisIndicator'
+import SafetySupport from '@/components/chat/SafetySupport'
+import { isBlockingCrisis } from '@/utils/safetyState'
 import MessageBubble from '@/components/MessageBubble'
 import ConfirmModal from '@/components/ConfirmModal'
 import ChatSendError from '@/components/chat/ChatSendError'
@@ -261,7 +263,7 @@ export default function ChatPage() {
 
   /* ── HOOKS DE CHAT Y TEMPORIZADOR ───────────────────────────────────────── */
 
-  const { messages, crisisLevel, isLoading: isChatLoading, sendMessage, error, saveDraft, getDraftForSession } = useChat(sessionId)
+  const { messages, crisisLevel, safety, isLoading: isChatLoading, sendMessage, error, saveDraft, getDraftForSession } = useChat(sessionId)
 
   // Stable refs so draft effects don't re-run when function identity changes
   const getDraftRef = useRef(getDraftForSession)
@@ -620,7 +622,7 @@ export default function ChatPage() {
                   {t('chat.endSession', 'Terminar sesión')}
                 </button>
               )}
-              {crisisLevel && <CrisisIndicator level={crisisLevel} />}
+              {crisisLevel && crisisLevel !== 'ninguno' && <CrisisIndicator level={crisisLevel} />}
             </div>
           </div>
 
@@ -680,6 +682,9 @@ export default function ChatPage() {
             </div>
           )}
         </div>
+
+        {/* Ayuda por seguridad emocional: visible mientras la sesión esté abierta en pantalla */}
+        {sessionId && isBlockingCrisis(crisisLevel) && <SafetySupport level={crisisLevel} resources={safety?.resources} />}
 
         {/* Mensajes */}
         <div

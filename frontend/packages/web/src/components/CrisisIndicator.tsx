@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import type { CrisisLevel } from '@/types'
 
 interface Props {
@@ -10,6 +11,7 @@ const crisisConfig = {
     bgColor: 'bg-red-50',
     textColor: 'text-red-700',
     label: 'Critical',
+    labelKey: 'crisis.criticalRisk',
     icon: '🚨',
   },
   alto: {
@@ -17,6 +19,7 @@ const crisisConfig = {
     bgColor: 'bg-orange-50',
     textColor: 'text-orange-700',
     label: 'High',
+    labelKey: 'crisis.highRisk',
     icon: '⚠️',
   },
   medio: {
@@ -24,6 +27,7 @@ const crisisConfig = {
     bgColor: 'bg-yellow-50',
     textColor: 'text-yellow-700',
     label: 'Medium',
+    labelKey: 'crisis.mediumRisk',
     icon: '⚡',
   },
   bajo: {
@@ -31,6 +35,7 @@ const crisisConfig = {
     bgColor: 'bg-lime-50',
     textColor: 'text-lime-700',
     label: 'Low',
+    labelKey: 'crisis.lowRisk',
     icon: '✓',
   },
   ninguno: {
@@ -38,17 +43,21 @@ const crisisConfig = {
     bgColor: 'bg-green-50',
     textColor: 'text-green-700',
     label: 'None',
+    labelKey: 'crisis.noRisk',
     icon: '✓',
   },
 }
 
 export default function CrisisIndicator({ level }: Props) {
+  const { t } = useTranslation()
   const config = crisisConfig[level]
+  // A level this component does not know is simply not shown (it must never break the chat).
+  if (!config) return null
 
   return (
     <div className={`${config.bgColor} ${config.textColor} px-3 py-1 rounded-full flex items-center gap-1`}>
       <span>{config.icon}</span>
-      <span className="text-xs font-medium">{config.label}</span>
+      <span className="text-xs font-medium">{t(config.labelKey, config.label)}</span>
     </div>
   )
 }

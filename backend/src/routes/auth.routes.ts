@@ -14,6 +14,7 @@ import {
   AuthRequest
 } from '@/middleware/auth.middleware';
 import { createRateLimiter, clientIp } from '@/middleware/rateLimit';
+import { parseCountry } from '@/utils/validators';
 import { hashPassword, verifyPassword, burnPasswordCheck, MAX_PASSWORD_LENGTH } from '@/utils/password';
 
 const FIFTEEN_MINUTES = 15 * 60 * 1000;
@@ -85,13 +86,20 @@ export function createAuthRoutes(): Router {
   // Register
   router.post('/register', registerPerIp, async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { nombre, name, email, password, edad, genero } = req.body;
+      const { nombre, name, email, password, edad, genero, pais } = req.body;
       const fullName = nombre || name;
 
       if (!fullName || typeof email !== 'string' || !email.trim() || !isPasswordInput(password)) {
         res.status(400).json({
           error: 'Missing required fields: name, email, password'
         });
+        return;
+      }
+
+      // Optional country (used to pick help resources); only its format is checked.
+      const country = parseCountry(pais);
+      if (!country.valid) {
+        res.status(400).json({ error: 'Invalid field: pais' });
         return;
       }
 
@@ -119,6 +127,7 @@ export function createAuthRoutes(): Router {
       usuario.edad = edadNumber;
       usuario.genero = genero || undefined;
       usuario.idioma = 'es';
+      usuario.pais = country.country;
       usuario.activo = true;
 
       await usuarioRepo.save(usuario);
@@ -131,7 +140,8 @@ export function createAuthRoutes(): Router {
           name: usuario.nombre,
           email: usuario.email,
           edad: usuario.edad,
-          genero: usuario.genero
+          genero: usuario.genero,
+          pais: usuario.pais ?? null
         }
       });
     } catch (error) {
@@ -198,7 +208,8 @@ export function createAuthRoutes(): Router {
             name: usuario.nombre,
             email: usuario.email,
             edad: usuario.edad,
-            genero: usuario.genero
+            genero: usuario.genero,
+            pais: usuario.pais ?? null
           }
         });
         return;
@@ -213,7 +224,8 @@ export function createAuthRoutes(): Router {
           name: usuario.nombre,
           email: usuario.email,
           edad: usuario.edad,
-          genero: usuario.genero
+          genero: usuario.genero,
+          pais: usuario.pais ?? null
         },
         token
       });
@@ -316,9 +328,16 @@ export function createAuthRoutes(): Router {
   // Update profile (new endpoint for coaching profile data)
   router.put('/profile', authMiddleware, async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { userId: claimedUserId, edad, genero, ocupacion, estiloCoaching } = req.body;
+      const { userId: claimedUserId, edad, genero, ocupacion, estiloCoaching, pais } = req.body;
       const userId = ownUserId(req, res, claimedUserId);
       if (!userId) return;
+
+      // Optional country (used to pick help resources). Checked before anything is changed.
+      const country = pais !== undefined ? parseCountry(pais) : null;
+      if (country && !country.valid) {
+        res.status(400).json({ error: 'Invalid field: pais' });
+        return;
+      }
 
       const usuario = await usuarioRepo.findOne({ where: { id: userId } });
       if (!usuario) {
@@ -330,6 +349,7 @@ export function createAuthRoutes(): Router {
       if (genero !== undefined) usuario.genero = genero;
       if (ocupacion !== undefined) usuario.ocupacion = ocupacion;
       if (estiloCoaching !== undefined) usuario.estiloCoaching = estiloCoaching;
+      if (country && country.valid) usuario.pais = country.country;
 
       await usuarioRepo.save(usuario);
 
@@ -343,6 +363,7 @@ export function createAuthRoutes(): Router {
           genero: usuario.genero,
           ocupacion: usuario.ocupacion,
           estiloCoaching: usuario.estiloCoaching,
+          pais: usuario.pais ?? null,
           idioma: usuario.idioma,
           tema: usuario.tema
         }
@@ -536,6 +557,7 @@ export function createAuthRoutes(): Router {
         genero: usuario.genero,
         ocupacion: usuario.ocupacion,
         estiloCoaching: usuario.estiloCoaching,
+        pais: usuario.pais ?? null,
         theme: usuario.tema || 'light',
         language: usuario.idioma || 'es',
         twoFactorEnabled: usuario.twoFactorEnabled

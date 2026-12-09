@@ -1,7 +1,9 @@
+import { useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { useDispatch, useSelector } from 'react-redux'
+import { useDispatch, useSelector, useStore } from 'react-redux'
 import { apiClient } from '@/services/apiClient'
-import { addMessage, removeSessionMessages, setCrisisLevel, setLoading } from '@/store/slices/chatSlice'
+import { addMessage, removeSessionMessages, setSessionCrisis, setLoading } from '@/store/slices/chatSlice'
+import { loadSessionCrisis, saveSessionCrisis, toCrisisLevel } from '@/utils/safetyState'
 import { mergeSessionMessages } from '@/utils/mergeMessages'
 import { updateSessionStage } from '@/store/slices/sessionsSlice'
 import type { AppDispatch, RootState } from '@/store'
@@ -21,8 +23,19 @@ async function fetchChatHistory(sessionId: string): Promise<Message[]> {
 export function useChat(sessionId: string) {
   const dispatch = useDispatch<AppDispatch>()
   const queryClient = useQueryClient()
+  const store = useStore<RootState>()
   // `messages` holds what was typed in this tab, for every session used since the page loaded.
-  const { messages, crisisLevel } = useSelector((state: RootState) => state.chat)
+  const { messages, crisisBySession } = useSelector((state: RootState) => state.chat)
+  // The safety state belongs to the selected session only.
+  const sessionCrisis = sessionId ? crisisBySession[sessionId] : undefined
+
+  // After a page reload, pick up what this tab already knew about the session.
+  useEffect(() => {
+    if (!sessionId || crisisBySession[sessionId]) return
+    const stored = loadSessionCrisis(sessionId)
+    if (stored) dispatch(setSessionCrisis({ sessionId, crisis: stored }))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionId])
   const { user } = useSelector((state: RootState) => state.auth)
   const { current: currentSession } = useSelector((state: RootState) => state.sessions)
 
@@ -60,15 +73,19 @@ export function useChat(sessionId: string) {
         sessionId: sentTo,
         role: 'assistant',
         content: response.content,
-        crisisLevel: response.crisisLevel as any,
+        crisisLevel: toCrisisLevel(response.crisisLevel) ?? undefined,
         timestamp: response.timestamp,
       }
       dispatch(addMessage(assistantMessage))
       if (response.etapaActual) {
         dispatch(updateSessionStage({ sessionId: currentSession?.id || sessionId, etapaActual: response.etapaActual }))
       }
-      if (response.crisisLevel) {
-        dispatch(setCrisisLevel(response.crisisLevel as any))
+      const crisisLevel = toCrisisLevel(response.crisisLevel)
+      if (crisisLevel) {
+        const crisis = { level: crisisLevel, safety: response.safety }
+        dispatch(setSessionCrisis({ sessionId: sentTo, crisis }))
+        const merged = store.getState().chat.crisisBySession[sentTo]
+        if (merged) saveSessionCrisis(sentTo, merged)
       }
 
       // Phase 4: Clear draft on successful send
@@ -158,7 +175,8 @@ export function useChat(sessionId: string) {
 
   return {
     messages: mergeSessionMessages(sessionId, chatHistory, messages),
-    crisisLevel,
+    crisisLevel: sessionCrisis?.level ?? null,
+    safety: sessionCrisis?.safety ?? null,
     isLoading: isLoadingHistory || sendMessageMutation.isPending,
     sendMessage: handleSendMessage,
     error: sendMessageMutation.error,

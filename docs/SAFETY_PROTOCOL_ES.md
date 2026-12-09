@@ -55,3 +55,9 @@ Sin `OPENAI_API_KEY` no hay clasificador y la seguridad funciona solo con la cap
 ## Pruebas
 
 `npm run test:safety` ejecuta `backend/tests/safety/` (sin base de datos ni red; un clasificador simulado sustituye al modelo). Criterios bloqueantes: el 100 % de las frases de riesgo real se detecta, 0 bloqueos en el conjunto de coaching normal y el mismo texto da siempre el mismo resultado. `tests/integration/crisis.test.ts` cubre el chat completo contra Postgres.
+
+## Interfaz y país
+
+- La respuesta del chat trae `crisisLevel` y, para `RISK`/`IMMINENT`, el objeto `safety` con los recursos ya resueltos (idioma del usuario). El frontend los guarda **por sesión** (no hay estado global de crisis) y los conserva en el `sessionStorage` de la pestaña; se borran al cerrar sesión.
+- `IMMINENT`: bloque de emergencia fijo y no descartable sobre la conversación, con los números de emergencia y las líneas de ayuda (enlaces `tel:`). `RISK`: tarjeta con las mismas líneas, que se puede plegar. `DISTRESS` (`medio`): solo el indicador. Sin país o sin recursos: texto genérico y directorio internacional, nunca un número.
+- País: campo opcional en el registro (`pais`, ISO alfa-2; "otro" no envía nada) y en Ajustes (`PUT /api/auth/profile` con `pais`; vacío lo borra). Se valida el formato (dos letras) y se guarda en mayúsculas. El frontend solo ofrece los países de `safety_resources.json`; una prueba compara ambas listas.

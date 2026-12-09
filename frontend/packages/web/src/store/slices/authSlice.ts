@@ -4,6 +4,7 @@ import { apiClient } from '@/services/apiClient'
 import type { User, AuthResponse } from '@/types'
 import { resetSessions } from './sessionsSlice'
 import { resetChat } from './chatSlice'
+import { clearStoredSessionCrisis } from '@/utils/safetyState'
 
 interface AuthState {
   token: string | null
@@ -55,7 +56,7 @@ export const login = createAsyncThunk(
 export const register = createAsyncThunk(
   'auth/register',
   async (
-    { email, password, name }: { email: string; password: string; name: string },
+    { email, password, name, pais }: { email: string; password: string; name: string; pais?: string },
     { rejectWithValue },
   ) => {
     try {
@@ -63,6 +64,8 @@ export const register = createAsyncThunk(
         email,
         password,
         name,
+        // Optional: only sent when the person chose a country (used to pick help resources).
+        ...(pais ? { pais } : {}),
       })
       localStorage.setItem('token', response.data.token)
       localStorage.setItem('user', JSON.stringify(response.data.user))
@@ -140,6 +143,9 @@ const authSlice = createSlice({
         key => key.startsWith('messages_pending_') || key.startsWith('messages_')
       )
       messageQueueKeys.forEach(key => localStorage.removeItem(key))
+
+      // 5b. Clear the per-session safety state kept for the tab
+      clearStoredSessionCrisis()
 
       // 6. Clear session state localStorage
       const sessionKeys = Object.keys(localStorage).filter(key => key.startsWith('session_'))

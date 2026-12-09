@@ -8,6 +8,8 @@ export interface User {
   genero?: string
   ocupacion?: string
   estiloCoaching?: string
+  /** ISO 3166-1 alpha-2 code of the country used to pick help resources; absent when not shared. */
+  pais?: string | null
   createdAt: string
 }
 
@@ -70,11 +72,46 @@ export interface ChatRequest {
   message: string
 }
 
+/** Help resources as the server resolves them (already in the user's language). */
+export interface SafetyHelpLine {
+  name: string
+  phone: string
+  tel: string
+  instructions: string
+  hours: string
+  channels: string[]
+  sms?: { number: string; body: string }
+  chatUrl?: string
+}
+
+export interface SafetyEmergencyNumber {
+  name: string
+  phone: string
+  tel: string
+}
+
+export interface SafetyResources {
+  country: string | null
+  crisisLines: SafetyHelpLine[]
+  emergency: SafetyEmergencyNumber[]
+  directoryUrl: string
+  emergencyHint: string
+}
+
+/** Present on the chat response when the reply is a predefined safety message. */
+export interface SafetyInfo {
+  level: 'RISK' | 'IMMINENT'
+  category: 'self_harm' | 'external'
+  hold: boolean
+  resources: SafetyResources
+}
+
 export interface ChatResponse {
   id: string
   role: 'assistant'
   content: string
   crisisLevel?: string
+  safety?: SafetyInfo
   etapaActual?: string
   coachingPhase?: 'FOCUS' | 'EXPLORE' | 'OPTIONS' | 'ACTION' | 'REVIEW'
   coachingStep?: number
