@@ -6,13 +6,14 @@ import { resetRateLimiters } from '@/middleware/rateLimit';
 import { resetApiRateLimiters, type ApiRateLimits } from '@/middleware/apiRateLimit';
 import { CrisisDetector } from '@/services/CrisisDetector';
 import type { ProviderRouter } from '@/services/ProviderRouter';
-import type { ChatMessage, LLMResponse } from '@/types/providers';
+import type { ChatMessage, CompletionOptions, LLMResponse } from '@/types/providers';
 import { getTestDatabaseUrl } from '../setup/testDatabase';
 
 export interface RouteCall {
   message: string;
   context: string | undefined;
   history: ChatMessage[] | undefined;
+  options: CompletionOptions | undefined;
 }
 
 /**
@@ -22,15 +23,24 @@ export interface RouteCall {
 export class FakeProviderRouter {
   calls: RouteCall[] = [];
   nextContent = '¿Qué te gustaría conseguir con esta conversación?';
+  /** Fields to override in the next answers (e.g. usage, model, cost). */
+  nextResponse: Partial<LLMResponse> = {};
 
-  async route(message: string, context?: string, _crisis?: unknown, history?: ChatMessage[]): Promise<LLMResponse> {
-    this.calls.push({ message, context, history });
+  async route(
+    message: string,
+    context?: string,
+    _crisis?: unknown,
+    history?: ChatMessage[],
+    options?: CompletionOptions
+  ): Promise<LLMResponse> {
+    this.calls.push({ message, context, history, options });
     return {
       provider: 'fake',
       model: 'fake-model',
       content: this.nextContent,
       tokens: { input: 100, output: 20 },
-      cost: 0
+      cost: 0,
+      ...this.nextResponse
     };
   }
 

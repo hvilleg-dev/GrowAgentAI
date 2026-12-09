@@ -13,6 +13,7 @@ import { AppError } from '@/errors/AppError';
 import { authMiddleware } from '@/middleware/auth.middleware';
 import { ApiRateLimits, createApiRateLimiters, parseApiRateLimits } from '@/middleware/apiRateLimit';
 import logger from '@/utils/logger';
+import type { BudgetService } from '@/services/cost/BudgetService';
 
 export interface AppDependencies {
   providerRouter: ProviderRouter;
@@ -21,6 +22,8 @@ export interface AppDependencies {
   port?: number;
   /** Request budgets. Anything not given comes from the environment, then from the defaults. */
   rateLimits?: Partial<ApiRateLimits>;
+  /** Monthly AI budget. Without one, the chat builds its own from the environment. */
+  budget?: BudgetService;
 }
 
 /**
@@ -46,7 +49,7 @@ export function parseTrustProxy(value: string | undefined): boolean | number | s
   return raw;
 }
 
-export function createApp({ providerRouter, crisisDetector, port, rateLimits }: AppDependencies): Express {
+export function createApp({ providerRouter, crisisDetector, port, rateLimits, budget }: AppDependencies): Express {
   const app: Express = express();
   const limiters = createApiRateLimiters(parseApiRateLimits(process.env, rateLimits));
   app.set('trust proxy', parseTrustProxy(process.env.TRUST_PROXY));
@@ -113,7 +116,7 @@ export function createApp({ providerRouter, crisisDetector, port, rateLimits }: 
   // Sending a chat message calls the model, so it also has its own, tighter budgets.
   app.use('/api/chat', authMiddleware, limiters.user);
   app.post('/api/chat', limiters.chatPerMinute, limiters.chatPerDay);
-  app.use('/api/chat', createChatRoutes(providerRouter, crisisDetector));
+  app.use('/api/chat', createChatRoutes(providerRouter, crisisDetector, budget));
   app.use('/api/sessions', authMiddleware, limiters.user, createSessionRoutes());
   app.use('/api/goals', authMiddleware, limiters.user, createGoalRoutes());
   app.use('/api/feedback', authMiddleware, limiters.user, createFeedbackRoutes());
