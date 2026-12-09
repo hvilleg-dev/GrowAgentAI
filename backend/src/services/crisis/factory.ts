@@ -8,7 +8,9 @@ import { loadSafetyConfig } from './safetyConfig';
  * Production wiring of the detector: layer 2 uses the router's classifier model when one is
  * configured (see buildClassifierConfig), otherwise the pattern layer works alone.
  *
- *  - CRISIS_CLASSIFIER_MODE        'triggered' (default) | 'always'
+ *  - CRISIS_CLASSIFIER_MODE        'always' (default): the classifier also reads every message the pattern layer
+ *                                  did not settle, so short follow-ups ("yes", "tonight") are read in context.
+ *                                  'triggered' opts out: it runs only for idiom-prone phrases and context words.
  *  - CRISIS_CLASSIFIER_TIMEOUT_MS  how long to wait for the classifier (default 8000)
  */
 export function createCrisisDetector(router: Pick<ProviderRouter, 'hasClassifier' | 'classify'>, env: NodeJS.ProcessEnv = process.env): CrisisDetector {
@@ -20,7 +22,7 @@ export function createCrisisDetector(router: Pick<ProviderRouter, 'hasClassifier
     logger.warn('Crisis classifier (layer 2) is not configured: the safety layer runs on its pattern layer only');
   }
 
-  const classifierMode: ClassifierMode = env.CRISIS_CLASSIFIER_MODE === 'always' ? 'always' : 'triggered';
+  const classifierMode: ClassifierMode = env.CRISIS_CLASSIFIER_MODE === 'triggered' ? 'triggered' : 'always';
   const timeout = Number(env.CRISIS_CLASSIFIER_TIMEOUT_MS);
   return new CrisisDetector({
     classifier,
