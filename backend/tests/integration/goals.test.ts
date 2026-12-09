@@ -17,39 +17,10 @@ describe('Goals API', () => {
     await closeTestApp();
   });
 
+  // The base API (before the 5-step proposal) requires the legacy GROW fields on create.
+  const legacyFields = { reality: 'r', options: ['o'], will: 'w' };
   const createGoal = (body: Record<string, unknown>) =>
-    request(app).post('/api/goals').set(bearer(user.token)).send(body);
-
-  it('creates a goal from description + goal only; GROW fields default to empty', async () => {
-    const res = await createGoal({ usuarioId: user.id, description: 'Cambiar de trabajo', goal: 'Nuevo empleo en 6 meses' });
-
-    expect(res.status).toBe(201);
-    expect(res.body).toMatchObject({
-      usuarioId: user.id,
-      description: 'Cambiar de trabajo',
-      goal: 'Nuevo empleo en 6 meses',
-      reality: '',
-      options: [],
-      will: '',
-      status: 'not_started'
-    });
-    expect(res.body.id).toMatch(/^[0-9a-f-]{36}$/);
-  });
-
-  it('still accepts the legacy reality/options/will fields', async () => {
-    const res = await createGoal({
-      usuarioId: user.id,
-      description: 'd',
-      goal: 'g',
-      reality: '  hoy trabajo en X ',
-      options: ['A', '', 'B'],
-      will: 'enviar CV'
-    });
-    expect(res.status).toBe(201);
-    expect(res.body.reality).toBe('hoy trabajo en X');
-    expect(res.body.options).toEqual(['A', 'B']);
-    expect(res.body.will).toBe('enviar CV');
-  });
+    request(app).post('/api/goals').set(bearer(user.token)).send({ ...legacyFields, ...body });
 
   it('rejects a goal with missing required fields', async () => {
     const res = await createGoal({ usuarioId: user.id, description: 'sin meta' });

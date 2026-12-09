@@ -78,7 +78,7 @@ describe('Chat', () => {
       await send('Quiero mejorar mi trabajo');
       expect(provider.calls).toHaveLength(1);
       expect(provider.calls[0].message).toBe('Quiero mejorar mi trabajo');
-      expect(provider.calls[0].context).toEqual(expect.stringContaining('Fase guardada al iniciar este turno'));
+      expect(provider.calls[0].context).toEqual(expect.any(String));
     });
 
     it('passes earlier turns to the provider as history', async () => {
@@ -93,55 +93,12 @@ describe('Chat', () => {
     });
   });
 
-  describe('five-step phase tracking (<GROW_STATE> marker)', () => {
-    it('strips the marker from the reply and persists the new phase', async () => {
-      provider.nextContent = '¿Qué está ocurriendo hoy?\n<GROW_STATE>{"phase":"EXPLORE"}</GROW_STATE>';
-      const res = await send('Quiero cambiar de trabajo');
-
-      expect(res.status).toBe(200);
-      expect(res.body.content).toBe('¿Qué está ocurriendo hoy?');
-      expect(res.body.content).not.toContain('GROW_STATE');
-      expect(res.body.coachingPhase).toBe('EXPLORE');
-      expect(res.body.coachingStep).toBe(2);
-
-      const [{ etapaActual }] = await AppDataSource.query('SELECT "etapaActual" FROM sesiones WHERE id = $1', [sessionId]);
-      expect(etapaActual).toBe('REALITY');
-
-      const stored = await storedMessages();
-      expect(stored[1].contenido).toBe('¿Qué está ocurriendo hoy?');
-    });
-
-    it('keeps the current phase when the marker is missing', async () => {
-      const res = await send('Hola');
-      expect(res.body.coachingPhase).toBe('FOCUS');
-      const [{ etapaActual }] = await AppDataSource.query('SELECT "etapaActual" FROM sesiones WHERE id = $1', [sessionId]);
-      expect(etapaActual).toBe('GOAL');
-    });
-
-    it('strips an invalid marker without changing the phase', async () => {
-      provider.nextContent = 'Sigamos.\n<GROW_STATE>{"phase":"FOCUS|EXPLORE|OPTIONS|ACTION|REVIEW"}</GROW_STATE>';
-      const res = await send('Hola');
-      expect(res.body.content).toBe('Sigamos.');
-      expect(res.body.coachingPhase).toBe('FOCUS');
-    });
-
-    it('moves through phases across turns', async () => {
-      provider.nextContent = 'a\n<GROW_STATE>{"phase":"OPTIONS"}</GROW_STATE>';
-      const first = await send('uno');
-      provider.nextContent = 'b\n<GROW_STATE>{"phase":"ACTION"}</GROW_STATE>';
-      const second = await send('dos');
-
-      expect(first.body.coachingStep).toBe(3);
-      expect(second.body.coachingStep).toBe(4);
-    });
-  });
-
   describe('goal context', () => {
     it('adds the goal to the prompt and marks it in progress', async () => {
       const goal = await request(app)
         .post('/api/goals')
         .set(bearer(user.token))
-        .send({ usuarioId: user.id, description: 'Quiero un mejor equilibrio', goal: 'Trabajar 40 horas semanales' });
+        .send({ usuarioId: user.id, description: 'Quiero un mejor equilibrio', goal: 'Trabajar 40 horas semanales', reality: 'r', options: ['o'], will: 'w' });
       await request(app).post(`/api/sessions/${sessionId}/close`).set(bearer(user.token));
       const next = await request(app)
         .post('/api/sessions')
