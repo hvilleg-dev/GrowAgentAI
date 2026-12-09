@@ -69,7 +69,7 @@ For the simplified coaching method, see [Five-step coaching method](docs/COACHIN
 ### Quick Start & Setup
 | Document | Purpose |
 |----------|---------|
-| [**Quickstart (60 sec)**](QUICKSTART.md) | Get running in under a minute |
+| [**Quickstart (60 sec)**](docs/02_QUICK_START.md) | Get running in under a minute |
 | [**Full Installation**](docs/01_INSTALLATION.md) | Detailed setup for all platforms |
 
 ### v2.0 Backend Implementation (NEW!)
@@ -176,10 +176,9 @@ For the simplified coaching method, see [Five-step coaching method](docs/COACHIN
 ```
 GrowAgentAI/
 ├── README.md                       # This file
-├── QUICKSTART.md                   # 60-second start guide
-├── ARCHITECTURE.md                 # System architecture
 ├── LICENSE                         # MIT License
 ├── CONTRIBUTING.md                 # Contributing guide
+├── CLA.md                          # Contributor License Agreement
 ├── CODE_OF_CONDUCT.md              # Community guidelines
 ├── SECURITY.md                     # Security reporting
 ├── CHANGELOG.md                    # Version history

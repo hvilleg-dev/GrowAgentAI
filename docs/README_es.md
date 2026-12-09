@@ -134,8 +134,6 @@ Ver [Guía de Instalación](01_INSTALLATION.md) para instrucciones paso a paso s
 ```
 GrowAgentAI/
 ├── README.md                       # Archivo principal
-├── QUICKSTART.md                   # Guía de inicio rápido 60 segundos
-├── ARCHITECTURE.md                 # Arquitectura del sistema
 ├── LICENSE                         # Licencia GNU AGPLv3
 ├── CLA.md                          # Acuerdo de Licencia de Contribuidor
 ├── CONTRIBUTING.md                 # Guía de contribución

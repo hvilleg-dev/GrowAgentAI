@@ -1,2 +1,7 @@
 packages:
   - backend
+
+overrides:
+  # typeorm > glob > foreground-child pins cross-spawn 7.0.6, which has one critical and two
+  # high advisories (command/argument injection on Windows; fixed in 7.1.1). Same major version.
+  cross-spawn: ^7.1.1

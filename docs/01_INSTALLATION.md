@@ -260,7 +260,7 @@ npm install
 
 - [Quick Start](02_QUICK_START.md) - Get running in 60 seconds
 - [Architecture](03_ARCHITECTURE.md) - Understand the system
-- [Configuration](ARCHITECTURE.md) - Advanced setup
+- [Architecture](03_ARCHITECTURE.md) - System design
 - [Deployment](08_DEPLOYMENT.md) - Deploy to production
 
 ## Getting Help
