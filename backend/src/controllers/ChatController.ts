@@ -14,6 +14,9 @@ import { parseCoachingState } from '@/services/CoachingStateParser';
 import * as Sentry from '@sentry/node';
 import logger from '@/utils/logger';
 
+/** How many of the most recent stored messages are sent to the model as conversation context. */
+const HISTORY_MESSAGE_LIMIT = 20;
+
 export class ChatController {
   constructor(
     private router: ProviderRouter,
@@ -106,12 +109,14 @@ Estado: ${goal.status}
         }
       }
 
-      // Fetch conversation history from DB (last 20 messages, excluding current)
-      const priorMessages = await mensajeRepo.find({
+      // Fetch conversation history from DB: the most recent messages (excluding the current one),
+      // read newest-first so the limit keeps the latest context, then put back in chronological order.
+      const recentMessages = await mensajeRepo.find({
         where: { sesionId: sessionId },
-        order: { criadoEn: 'ASC' },
-        take: 20
+        order: { criadoEn: 'DESC' },
+        take: HISTORY_MESSAGE_LIMIT
       });
+      const priorMessages = recentMessages.reverse();
       const history = priorMessages.map(m => ({
         role: (m.rol === 'usuario' ? 'user' : 'assistant') as 'user' | 'assistant',
         content: m.contenido
