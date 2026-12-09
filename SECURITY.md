@@ -35,8 +35,8 @@ Include:
 - Keep dependencies updated: `npm audit fix`
 - Use HTTPS only (no HTTP)
 - Validate all user inputs
-- Use parameterized queries (Prisma ORM)
-- Hash passwords with bcrypt
+- Use parameterized queries (TypeORM; never build SQL by concatenating user input)
+- Hash passwords with scrypt (`backend/src/utils/password.ts`); never store or log them in plain text
 - Use JWT for authentication
 - Store secrets in environment variables
 - Log security events
@@ -72,32 +72,34 @@ Check our [Security Advisories](https://github.com/[usuario]/growagentai/securit
 
 ### Built-in Security
 
-- ✅ TLS/SSL encryption (HTTPS)
-- ✅ JWT authentication
-- ✅ bcrypt password hashing
-- ✅ SQL injection prevention (Prisma ORM)
-- ✅ CORS protection
-- ✅ Rate limiting
-- ✅ Input validation
-- ✅ Secure headers
-- ✅ GDPR compliant
-- ✅ Audit logging
+- ✅ TLS/SSL encryption (HTTPS, terminated by the reverse proxy)
+- ✅ JWT authentication (24-hour session tokens; a mandatory strong `JWT_SECRET` in production)
+- ✅ Salted scrypt password hashing
+- ✅ Optional two-factor authentication (TOTP) with a short-lived, single-purpose login token
+- ✅ Parameterized database queries (TypeORM)
+- ✅ CORS allow-list
+- ✅ Rate limiting on registration, login, two-factor verification and password change, plus request budgets per IP and per user and a stricter one for chat messages
+- ✅ Secure headers (Helmet)
+- ⚠️ Input validation: present on authentication routes, not yet applied everywhere
+- ✅ Ownership checks: a user can only read or change their own sessions, chats and goals (covered by automated tests)
+- ❌ Not implemented yet: audit logging, personal-data export/deletion endpoints
 
 ### Third-Party Scanning
 
-- Dependency scanning (npm audit, Snyk)
-- Container scanning (Trivy)
-- SAST (Code scanning)
-- Regular penetration tests
+- Dependency audit of production dependencies (`pnpm audit`, GitHub Actions: `.github/workflows/security-scan.yml`)
+- Secret scanning of the git history (TruffleHog, same workflow)
+- Not in place yet: static code analysis, container scanning, independent penetration tests
 
 ## Compliance
 
-### Standards Met
+### Standards
 
-- ✅ GDPR (EU data protection)
-- ✅ CCPA (California privacy)
-- ✅ OWASP Top 10 prevention
-- ✅ CWE/SANS Top 25 prevention
+This project is **not certified or audited** against any standard. The implementation follows
+OWASP guidance, and the gaps are tracked openly.
+
+- ⚠️ GDPR / CCPA: **not yet compliant.** There is no personal-data export or deletion endpoint, no consent
+  flow and no data-processing documentation. Do not operate it for users in these jurisdictions without them.
+- ⚠️ OWASP Top 10: partially addressed (see Security Features above).
 
 ### Certifications (Planned)
 

@@ -1,3 +1,7 @@
+-- REFERENCE COPY ONLY. The table is created by the migration
+-- src/database/migrations/1796688000001-AddKnowledgeChunks.ts (run `npm run migrate`).
+-- Nothing executes this file any more; it is kept for the Dockerfile COPY and as documentation.
+-- If the table definition changes, write a new migration and update this copy.
 -- Knowledge base chunks table with pgvector support
 CREATE TABLE IF NOT EXISTS knowledge_chunks (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

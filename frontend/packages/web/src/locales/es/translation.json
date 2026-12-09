@@ -122,7 +122,6 @@
     "disable2FA": "Deshabilitar 2FA",
     "close": "Cerrar",
     "updatePassword": "Actualizar Contraseña",
-    "updating": "Actualizando...",
     "privacyPolicyTitle": "Política de Privacidad",
     "section1Title": "1. Introducción",
     "section1Text": "GrowAgentAI (\"nosotros\", \"nos\", \"nuestro\", o \"Empresa\") opera la plataforma. Esta página te informa sobre nuestras políticas regarding la recopilación, uso y divulgación de datos personales cuando utilizas nuestro Servicio.",
@@ -155,10 +154,10 @@
     "noGoalsYet": "Sin metas aún",
     "selectGoalDetails": "Selecciona una meta para ver detalles",
     "createNewGoal": "Crear Nueva Meta",
-    "goalDescription": "Descripción de la Meta",
-    "descriptionPlaceholder": "Ej: Mejorar productividad",
-    "goal": "🎯 Meta (¿Qué quieres lograr?)",
-    "goalPlaceholder": "Meta específica...",
+    "goalDescription": "Nombre de tu meta",
+    "descriptionPlaceholder": "Ej.: Empezar mi propio negocio",
+    "goal": "¿Qué te gustaría conseguir?",
+    "goalPlaceholder": "Describe lo que quieres lograr...",
     "reality": "📊 Realidad (¿Dónde estás ahora?)",
     "realityPlaceholder": "Situación actual...",
     "options": "🔄 Opciones (¿Cuáles son tus opciones?)",
@@ -176,7 +175,11 @@
     "goalRequired": "Meta requerida",
     "realityRequired": "Realidad requerida",
     "followUp": "Seguimiento",
-    "createdGoals": "Metas Creadas"
+    "createdGoals": "Metas Creadas",
+    "coachWillExplore": "El coach te ayudará a explorar tu situación, opciones y próximos pasos durante la conversación.",
+    "notExploredYet": "Lo exploraremos durante la sesión de coaching.",
+    "notDefinedYet": "Definiremos este compromiso junto con el coach.",
+    "createFailed": "No se pudo crear la meta. Inténtalo de nuevo."
   },
   "auth": {
     "email": "Correo Electrónico",
@@ -259,5 +262,22 @@
   "feedback": {
     "title": "Enviar Feedback",
     "placeholder": "Cuéntanos tu opinión..."
+  },
+  "coachingPhases": {
+    "FOCUS": {
+      "label": "Enfocar"
+    },
+    "EXPLORE": {
+      "label": "Explorar"
+    },
+    "OPTIONS": {
+      "label": "Elegir"
+    },
+    "ACTION": {
+      "label": "Actuar"
+    },
+    "REVIEW": {
+      "label": "Revisar"
+    }
   }
 }

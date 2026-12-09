@@ -3,6 +3,7 @@ import { useDispatch, useSelector } from 'react-redux'
 import { apiClient } from '@/services/apiClient'
 import { addMessage, removeSessionMessages, setCrisisLevel, setLoading } from '@/store/slices/chatSlice'
 import { mergeSessionMessages } from '@/utils/mergeMessages'
+import { updateSessionStage } from '@/store/slices/sessionsSlice'
 import type { AppDispatch, RootState } from '@/store'
 import type { ChatRequest, ChatResponse, Message } from '@/types'
 
@@ -63,6 +64,9 @@ export function useChat(sessionId: string) {
         timestamp: response.timestamp,
       }
       dispatch(addMessage(assistantMessage))
+      if (response.etapaActual) {
+        dispatch(updateSessionStage({ sessionId: currentSession?.id || sessionId, etapaActual: response.etapaActual }))
+      }
       if (response.crisisLevel) {
         dispatch(setCrisisLevel(response.crisisLevel as any))
       }

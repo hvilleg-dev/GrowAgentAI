@@ -36,6 +36,12 @@ const sessionsSlice = createSlice({
     setError: (state, action) => {
       state.error = action.payload
     },
+    updateSessionStage: (state, action) => {
+      const { sessionId, etapaActual } = action.payload
+      const session = state.items.find(s => s.id === sessionId)
+      if (session) session.etapaActual = etapaActual
+      if (state.current && state.current.id === sessionId) state.current.etapaActual = etapaActual
+    },
     updateSessionStatus: (state, action) => {
       const { sessionId, status } = action.payload
       const session = state.items.find(s => s.id === sessionId)
@@ -60,5 +66,5 @@ const sessionsSlice = createSlice({
   },
 })
 
-export const { setSessions, setCurrentSession, addSession, setLoading, setError, updateSessionStatus, setLastActivity, resetSessions } = sessionsSlice.actions
+export const { setSessions, setCurrentSession, addSession, setLoading, setError, updateSessionStatus, updateSessionStage, setLastActivity, resetSessions } = sessionsSlice.actions
 export default sessionsSlice.reducer

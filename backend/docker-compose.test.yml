@@ -6,7 +6,8 @@
 # database name that does not end in "_test" (see tests/setup/testDatabase.ts).
 services:
   postgres-test:
-    image: pgvector/pgvector:pg16
+    # Same major version as production (Neon, PostgreSQL 18): schema and migration behaviour match.
+    image: pgvector/pgvector:pg18
     container_name: growagentai-test-pg
     environment:
       POSTGRES_PASSWORD: test
@@ -14,7 +15,7 @@ services:
     ports:
       - "127.0.0.1:55432:5432"
     tmpfs:
-      - /var/lib/postgresql/data
+      - /var/lib/postgresql   # PostgreSQL 18 images keep PGDATA under /var/lib/postgresql/18/
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d growagentai_test"]
       interval: 2s

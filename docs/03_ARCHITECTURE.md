@@ -64,8 +64,8 @@ System design and technical architecture.
 - **UI Components:** Headless UI, Radix UI
 - **Features:**
   - Coaching chat interface
-  - Goal tracking dashboard
-  - Progress analytics
+  - Goal overview and GROW context
+  - Five-step session phase indicator (milestone analytics are planned, not implemented)
   - User settings
 
 #### Desktop Application (Electron)
@@ -99,7 +99,7 @@ System design and technical architecture.
 
 1. **Coaching Service**
    - Processes user input through Claude AI
-   - 7-stage GROW methodology tracking
+   - Five-step coaching phase tracking (with backward-compatible legacy stage values)
    - Question suggestion engine
    - Session history management
 
@@ -143,7 +143,6 @@ System design and technical architecture.
 - `sessions` - Chat sessions
 - `goals` - User goals
 - `messages` - Chat messages
-- `milestones` - Goal milestones
 - `knowledge_base_vectors` - Embeddings cache
 
 #### Cache Layer (Redis)
@@ -217,13 +216,11 @@ System design and technical architecture.
                     ↓
 4. Save to database
                     ↓
-5. Initialize GROW stages (G→R→O→W)
+5. Initialize the goal record (legacy GROW fields remain compatible)
                     ↓
-6. Create milestones
+6. Return goal with ID
                     ↓
-7. Return goal with ID
-                    ↓
-8. Frontend updates dashboard
+7. Frontend refreshes the goal overview
 ```
 
 ## Technology Decisions

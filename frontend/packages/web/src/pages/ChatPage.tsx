@@ -17,6 +17,7 @@ import MessageLengthCounter from '@/components/chat/MessageLengthCounter'
 import { MAX_CHAT_MESSAGE_LENGTH } from '@/utils/chatLimits'
 import { useSessionAlerts } from '@/components/SessionAlerts'
 import { apiClient } from '@/services/apiClient'
+import { getCoachingPhase, getCoachingPhaseStep } from '@/utils/coachingPhase'
 
 /* ────────────────────────────────────────────────────────────────────────────
  * CONSTANTES Y TIPOS
@@ -108,7 +109,7 @@ function SessionCard({ session, status, isCurrent, canDelete, isDeleting, compac
         )}
       </div>
       <p className="text-xs mt-0.5 ml-5 text-gray-500 dark:text-gray-400">
-        {t('sidebar.stage')}: {session.etapaActual}
+        {t('sidebar.stage')}: {t(`coachingPhases.${getCoachingPhase(session.etapaActual)}.label`)} ({getCoachingPhaseStep(session.etapaActual)}/5)
         {dateLabel && ` · ${dateLabel}`}
         {isClosed && ` · ${t('sidebar.closedSession', 'Cerrada')}`}
       </p>
@@ -671,7 +672,7 @@ export default function ChatPage() {
                     <span className="font-medium">{t('chat.will')}:</span> {currentGoal.will || t('chat.notSpecified')}
                   </p>
                   <p>
-                    <span className="font-medium">{t('chat.stage')}:</span> {currentSession?.etapaActual} ·{' '}
+                    <span className="font-medium">{t('chat.stage')}:</span> {t(`coachingPhases.${getCoachingPhase(currentSession?.etapaActual)}.label`)} ({getCoachingPhaseStep(currentSession?.etapaActual)}/5) ·{' '}
                     <span className="font-medium">{t('chat.status')}:</span> {currentGoal.status}
                   </p>
                 </div>

@@ -3,14 +3,14 @@
 ## Getting Started
 
 ### What is GrowAgentAI?
-GrowAgentAI is an open-source AI coaching platform using the 7-stage GROW methodology. It provides conversational coaching powered by Claude AI with goal tracking and progress analytics.
+GrowAgentAI is an open-source AI coaching platform using a simplified five-step coaching journey based on the GROW framework. It provides conversational coaching powered by Claude AI, goal management, and a simplified five-step session flow. Milestone-based progress analytics are specified as a future implementation phase.
 
 ### How do I get started?
 1. [Install GrowAgentAI](01_INSTALLATION.md) (10 minutes)
 2. Create an account
 3. Set a goal
 4. Start a coaching session
-5. Track your progress
+5. Review your goal and coaching session
 
 **Fastest way:** [60-second Quick Start](02_QUICK_START.md)
 

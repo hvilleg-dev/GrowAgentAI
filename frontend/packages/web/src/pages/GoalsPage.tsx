@@ -31,9 +31,6 @@ export default function GoalsPage() {
         usuarioId: user?.id,
         description: goalData.description,
         goal: goalData.goal,
-        reality: goalData.reality,
-        options: [goalData.option1, goalData.option2, goalData.option3],
-        will: goalData.will,
       })
       return response.data
     },
@@ -45,7 +42,7 @@ export default function GoalsPage() {
   })
 
   const handleAddGoal = (newGoal: any) => {
-    createGoalMutation.mutate(newGoal)
+    return createGoalMutation.mutateAsync(newGoal)
   }
 
   const selectedGoalData = goals.find((g) => g.id === selectedGoal)
@@ -94,19 +91,19 @@ export default function GoalsPage() {
                 <GrowCard
                   title={t('chat.reality')}
                   icon="📊"
-                  content={selectedGoalData.reality}
+                  content={selectedGoalData.reality || t('goals.notExploredYet')}
                   color="bg-purple-50"
                 />
                 <GrowCard
                   title={t('chat.options')}
                   icon="🔄"
-                  items={selectedGoalData.options}
+                  items={selectedGoalData.options?.length ? selectedGoalData.options : [t('goals.notExploredYet')]}
                   color="bg-green-50"
                 />
                 <GrowCard
                   title={t('chat.will')}
                   icon="💪"
-                  content={selectedGoalData.will}
+                  content={selectedGoalData.will || t('goals.notDefinedYet')}
                   color="bg-orange-50"
                 />
                 <GrowCard

@@ -275,6 +275,17 @@ psql growagentai < /tmp/backup.sql
 docker compose exec backend npm run migrate
 ```
 
+### How the schema changes (migrations only)
+
+The database schema is changed **only by migrations** in `backend/src/database/migrations`. TypeORM's `synchronize` is off in every environment (it can drop columns and rewrite types without asking).
+
+- **On start:** the backend applies pending migrations before it listens (all of them in one transaction: all or none). Set `DB_RUN_MIGRATIONS=false` to connect without migrating, for example when you run migrations as a separate step.
+- **As a separate step** (from `backend/`, with `DATABASE_URL` set): `npm run migrate:status` lists applied and pending migrations and changes nothing; `npm run migrate` applies them; `npm run migrate:revert` reverts the last one.
+- **Before running migrations on real data**, take a Neon snapshot/branch (instant) or a `pg_dump`.
+- **Changing an entity requires a migration.** The integration test `migrations.test.ts` builds the schema from the migrations and fails if an entity differs from them, so a forgotten migration turns CI red. Write the migration; do not turn `synchronize` back on.
+- **The baseline** (`Baseline…`) is the schema that existed when migrations were introduced. On a database that already has it (production) it creates nothing and is only recorded as applied; on an empty database it builds everything; on a database with only some of the tables it refuses to run.
+- Migration names must end in a 13-digit timestamp (`<timestamp>-Name.ts`, class `Name<timestamp>`); TypeORM rejects anything else.
+
 ## Monitoring & Logging
 
 ### Sentry Setup
@@ -391,3 +402,9 @@ docker compose up -d
 ---
 
 [Back to Docs](00_START_HERE.md)
+
+## Private coaching knowledge base (optional)
+
+The repository includes small, tracked runtime prompts under `backend/base_conocimientos`; the app reads them from `GROW_PROMPTS_PATH` (in Docker, `/app/base_conocimientos`). The extended knowledge base stays private under `.internal/base_conocimientos` and is intentionally not copied into any image.
+
+The extended knowledge base is not read at runtime. The `knowledge_chunks` table (pgvector) is created by the migration `AddKnowledgeChunks` (empty), and it is loaded by the manual `seed:kb` script, run from a trusted machine with `GROW_KB_SOURCE_PATH` pointing at a directory that contains both `es/` and `en/` subfolders. Take a database backup first and never run the seed against production unattended. See `docs/RAG_ARCHITECTURE_ES.md`.

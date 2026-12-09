@@ -122,7 +122,6 @@
     "disable2FA": "Disable 2FA",
     "close": "Close",
     "updatePassword": "Update Password",
-    "updating": "Updating...",
     "privacyPolicyTitle": "Privacy Policy",
     "section1Title": "1. Introduction",
     "section1Text": "GrowAgentAI (\"we\", \"us\", \"our\", or \"Company\") operates the platform. This page informs you of our policies regarding the collection, use, and disclosure of personal data when you use our Service.",
@@ -155,10 +154,10 @@
     "noGoalsYet": "No goals yet",
     "selectGoalDetails": "Select a goal to view details",
     "createNewGoal": "Create New Goal",
-    "goalDescription": "Goal Description",
-    "descriptionPlaceholder": "e.g., Improve productivity",
-    "goal": "🎯 Goal (What do you want to achieve?)",
-    "goalPlaceholder": "Specific goal...",
+    "goalDescription": "Goal name",
+    "descriptionPlaceholder": "e.g., Start my own business",
+    "goal": "What would you like to achieve?",
+    "goalPlaceholder": "Describe what you want to achieve...",
     "reality": "📊 Reality (Where are you now?)",
     "realityPlaceholder": "Current situation...",
     "options": "🔄 Options (What are your choices?)",
@@ -176,7 +175,11 @@
     "goalRequired": "Goal required",
     "realityRequired": "Reality required",
     "followUp": "Follow-up",
-    "createdGoals": "Created Goals"
+    "createdGoals": "Created Goals",
+    "coachWillExplore": "Your coach will help you explore your situation, options, and next steps during the conversation.",
+    "notExploredYet": "We will explore this during your coaching session.",
+    "notDefinedYet": "You and your coach will define this commitment together.",
+    "createFailed": "The goal could not be created. Please try again."
   },
   "auth": {
     "email": "Email",
@@ -259,5 +262,22 @@
   "feedback": {
     "title": "Send Feedback",
     "placeholder": "Tell us your opinion..."
+  },
+  "coachingPhases": {
+    "FOCUS": {
+      "label": "Focus"
+    },
+    "EXPLORE": {
+      "label": "Explore"
+    },
+    "OPTIONS": {
+      "label": "Choose"
+    },
+    "ACTION": {
+      "label": "Act"
+    },
+    "REVIEW": {
+      "label": "Review"
+    }
   }
 }

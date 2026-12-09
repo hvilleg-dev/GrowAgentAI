@@ -1,9 +1,11 @@
 name: Release Build
 
+# DISABLED as an automatic trigger (was: push of any v* tag). This desktop-installer pipeline
+# cannot work as written: the pnpm workspace only covers backend/, upload/download-artifact@v3
+# are retired, and Node 18 is end-of-life. Pushing a version tag would only start a failing run.
+# Rewrite it before re-enabling the tag trigger. It can still be started by hand.
 on:
-  push:
-    tags:
-      - 'v*'
+  workflow_dispatch:
 
 jobs:
   release:

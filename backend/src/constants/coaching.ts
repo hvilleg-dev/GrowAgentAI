@@ -1,76 +1,109 @@
-import { GROWStage } from '@/types/coaching';
+import { CoachingPhase, GROWStage } from '@/types/coaching';
 
-export const GROW_ETAPAS = {
-  [GROWStage.GOAL]: {
-    nombre: 'Goal (Objetivo)',
-    descripcion: 'Definir el objetivo claro que el cliente quiere lograr',
+/**
+ * Five simple phases shown to users. Advanced tools (SMART, WOOP, etc.) are
+ * integrated into these phases rather than displayed as additional stages.
+ */
+export const COACHING_PHASES = {
+  [CoachingPhase.FOCUS]: {
+    nombre: 'Enfocar',
+    nombreEn: 'Focus',
+    descripcion: 'Crear conexión, revisar compromisos previos y definir el resultado de hoy',
+    descripcionEn: 'Build rapport, review previous commitments, and define today’s useful outcome',
     prompts: [
-      '¿Cuál es el objetivo específico que deseas lograr?',
-      '¿Cómo sabrás que has alcanzado este objetivo?',
-      '¿Cuál es el resultado ideal para ti?'
+      '¿Qué te gustaría conseguir con esta conversación?',
+      '¿Qué resultado haría que esta sesión fuera útil para ti?',
+      '¿Qué compromiso anterior te gustaría revisar?'
     ],
-    duracionEstimadaMinutos: 5
-  },
-  [GROWStage.REALITY]: {
-    nombre: 'Reality (Realidad)',
-    descripcion: 'Explorar la situación actual del cliente',
-    prompts: [
-      '¿Cuál es tu situación actual respecto a este objetivo?',
-      '¿Qué está sucediendo ahora mismo?',
-      '¿Cuáles son los hechos clave de tu situación actual?'
+    promptsEn: [
+      'What would you like to achieve in this conversation?',
+      'What outcome would make this session useful for you?',
+      'Which previous commitment would you like to review?'
     ],
-    duracionEstimadaMinutos: 8
+    duracionEstimadaMinutos: 4
   },
-  [GROWStage.OPTIONS]: {
-    nombre: 'Options (Opciones)',
-    descripcion: 'Generar opciones y alternativas',
+  [CoachingPhase.EXPLORE]: {
+    nombre: 'Explorar',
+    nombreEn: 'Explore',
+    descripcion: 'Comprender la realidad, los recursos, los obstáculos y nuevas perspectivas',
+    descripcionEn: 'Understand current reality, resources, obstacles, and new perspectives',
     prompts: [
-      '¿Qué opciones tienes disponibles?',
-      '¿Cuáles son diferentes formas de abordar esto?',
-      '¿Qué harías si tuvieras libertad total para elegir?'
+      '¿Qué está ocurriendo actualmente respecto a tu objetivo?',
+      '¿Qué has intentado y qué has aprendido?',
+      '¿Qué recursos u obstáculos deberíamos tener en cuenta?'
     ],
-    duracionEstimadaMinutos: 10
-  },
-  [GROWStage.WILL]: {
-    nombre: 'Will (Voluntad)',
-    descripcion: 'Comprometerse con acciones concretas',
-    prompts: [
-      '¿Qué acciones vas a tomar?',
-      '¿Cuándo las vas a hacer?',
-      '¿Cuál es tu nivel de compromiso con estas acciones?'
-    ],
-    duracionEstimadaMinutos: 5
-  },
-  [GROWStage.WRAP_UP]: {
-    nombre: 'Wrap Up (Cierre)',
-    descripcion: 'Resumir los puntos clave de la sesión',
-    prompts: [
-      'Resumamos lo que hemos cubierto hoy...',
-      '¿Cuáles son tus puntos clave de esta sesión?',
-      '¿Hay algo más que quieras mencionar?'
-    ],
-    duracionEstimadaMinutos: 3
-  },
-  [GROWStage.REFLECTION]: {
-    nombre: 'Reflection (Reflexión)',
-    descripcion: 'Reflexionar sobre los aprendizajes',
-    prompts: [
-      '¿Qué has aprendido de esta conversación?',
-      '¿Cómo te sientes ahora en relación a tu objetivo?',
-      '¿Qué es lo más importante que te llevas de aquí?'
-    ],
-    duracionEstimadaMinutos: 3
-  },
-  [GROWStage.ACTION_PLAN]: {
-    nombre: 'Action Plan (Plan de Acción)',
-    descripcion: 'Crear un plan de acción detallado',
-    prompts: [
-      '¿Cuál es tu plan de acción concreto?',
-      '¿Cuáles son los pasos específicos?',
-      '¿Cómo te mantendré motivado para seguir adelante?'
+    promptsEn: [
+      'What is happening right now in relation to your goal?',
+      'What have you tried, and what have you learned?',
+      'What resources or obstacles should we consider?'
     ],
     duracionEstimadaMinutos: 7
+  },
+  [CoachingPhase.OPTIONS]: {
+    nombre: 'Elegir',
+    nombreEn: 'Choose',
+    descripcion: 'Explorar alternativas y seleccionar una dirección propia',
+    descripcionEn: 'Explore alternatives and select a direction of your own',
+    prompts: [
+      '¿Qué opciones ves en este momento?',
+      '¿Qué otra posibilidad todavía no has considerado?',
+      '¿Cuál opción parece más útil y viable para ti?'
+    ],
+    promptsEn: [
+      'What options can you see right now?',
+      'What other possibility have you not considered yet?',
+      'Which option seems most useful and feasible for you?'
+    ],
+    duracionEstimadaMinutos: 6
+  },
+  [CoachingPhase.ACTION]: {
+    nombre: 'Actuar',
+    nombreEn: 'Act',
+    descripcion: 'Definir una acción concreta, una fecha y cómo responder a posibles obstáculos',
+    descripcionEn: 'Define a concrete action, a date, and how to respond to possible obstacles',
+    prompts: [
+      '¿Cuál es el primer paso concreto que eliges dar?',
+      '¿Cuándo lo harás y cómo sabrás que lo completaste?',
+      '¿Qué podría interponerse y qué harás si ocurre?'
+    ],
+    promptsEn: [
+      'What concrete first step do you choose to take?',
+      'When will you do it, and how will you know it is complete?',
+      'What might get in the way, and what will you do if it happens?'
+    ],
+    duracionEstimadaMinutos: 5
+  },
+  [CoachingPhase.REVIEW]: {
+    nombre: 'Revisar',
+    nombreEn: 'Review',
+    descripcion: 'Reconocer avances, consolidar aprendizajes y acordar el siguiente paso',
+    descripcionEn: 'Recognize progress, consolidate learning, and agree on the next step',
+    prompts: [
+      '¿Qué avance o aprendizaje te llevas?',
+      '¿Qué harías diferente la próxima vez?',
+      '¿Cuál debería ser tu siguiente paso?'
+    ],
+    promptsEn: [
+      'What progress or learning are you taking away?',
+      'What would you do differently next time?',
+      'What should your next step be?'
+    ],
+    duracionEstimadaMinutos: 3
   }
+} as const;
+
+/**
+ * Legacy database stage mapping. Retained for old rows and API compatibility;
+ * new UI and prompts should use COACHING_PHASES.
+ */
+export const GROW_ETAPAS = {
+  [GROWStage.GOAL]: COACHING_PHASES[CoachingPhase.FOCUS],
+  [GROWStage.REALITY]: COACHING_PHASES[CoachingPhase.EXPLORE],
+  [GROWStage.OPTIONS]: COACHING_PHASES[CoachingPhase.OPTIONS],
+  [GROWStage.WILL]: COACHING_PHASES[CoachingPhase.ACTION],
+  [GROWStage.ACTION_PLAN]: COACHING_PHASES[CoachingPhase.ACTION],
+  [GROWStage.WRAP_UP]: COACHING_PHASES[CoachingPhase.REVIEW],
+  [GROWStage.REFLECTION]: COACHING_PHASES[CoachingPhase.REVIEW]
 };
 
 export const INDICADORES_CRISIS = {

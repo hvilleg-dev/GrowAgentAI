@@ -7,30 +7,21 @@ import { useTranslation } from 'react-i18next'
 type GoalFormData = {
   description: string
   goal: string
-  reality: string
-  option1?: string
-  option2?: string
-  option3?: string
-  will?: string
 }
 
 interface Props {
   onClose: () => void
-  onSubmit?: (data: GoalFormData) => void
+  onSubmit?: (data: GoalFormData) => unknown
 }
 
 export default function GoalForm(props: Props) {
   const { t } = useTranslation()
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState<string | null>(null)
 
   const goalSchema = z.object({
     description: z.string().min(1, t('goals.descriptionRequired')),
     goal: z.string().min(1, t('goals.goalRequired')),
-    reality: z.string().min(1, t('goals.realityRequired')),
-    option1: z.string().optional(),
-    option2: z.string().optional(),
-    option3: z.string().optional(),
-    will: z.string().optional(),
   })
 
   const {
@@ -42,19 +33,14 @@ export default function GoalForm(props: Props) {
   })
 
   const onSubmit = async (data: GoalFormData) => {
-    console.log('Form submitted with data:', data)
     setIsSubmitting(true)
+    setSubmitError(null)
     try {
-      if (props.onSubmit) {
-        console.log('Calling props.onSubmit with data')
-        props.onSubmit(data)
-      } else {
-        console.log('Goal created:', data)
-      }
-      console.log('Closing form')
+      if (props.onSubmit) await props.onSubmit(data)
       props.onClose()
     } catch (err) {
-      console.error('Error in onSubmit:', err)
+      console.error('Error creating goal:', err)
+      setSubmitError(t('goals.createFailed'))
     } finally {
       setIsSubmitting(false)
     }
@@ -79,70 +65,23 @@ export default function GoalForm(props: Props) {
         )}
       </div>
 
-      {/* GROW Fields */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-        <div>
-          <label className="block text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-            {t('goals.goal')}
-          </label>
-          <textarea
-            {...register('goal')}
-            placeholder={t('goals.goalPlaceholder')}
-            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 h-20 dark:bg-gray-700 dark:text-gray-100"
-          />
-          {errors.goal && <p className="text-red-500 dark:text-red-400 text-xs sm:text-sm mt-1">{errors.goal.message}</p>}
-        </div>
-
-        <div>
-          <label className="block text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-            {t('goals.reality')}
-          </label>
-          <textarea
-            {...register('reality')}
-            placeholder={t('goals.realityPlaceholder')}
-            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 h-20 dark:bg-gray-700 dark:text-gray-100"
-          />
-          {errors.reality && (
-            <p className="text-red-500 dark:text-red-400 text-xs sm:text-sm mt-1">{errors.reality.message}</p>
-          )}
-        </div>
-      </div>
-
-      {/* Options */}
+      {/* Keep the first step intentionally simple. The coach explores the rest later. */}
       <div>
         <label className="block text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-          {t('goals.options')} <span className="text-xs text-gray-500 dark:text-gray-400">{t('goals.optionsLabel')}</span>
-        </label>
-        <div className="space-y-2">
-          <input
-            {...register('option1')}
-            placeholder={t('goals.option1')}
-            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-gray-100"
-          />
-          <input
-            {...register('option2')}
-            placeholder={t('goals.option2')}
-            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-gray-100"
-          />
-          <input
-            {...register('option3')}
-            placeholder={t('goals.option3')}
-            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:text-gray-100"
-          />
-        </div>
-      </div>
-
-      {/* Will */}
-      <div>
-        <label className="block text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-          {t('goals.will')} <span className="text-xs text-gray-500 dark:text-gray-400">{t('goals.willLabel')}</span>
+          {t('goals.goal')}
         </label>
         <textarea
-          {...register('will')}
-          placeholder={t('goals.willPlaceholder')}
-          className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 h-20 dark:bg-gray-700 dark:text-gray-100"
+          {...register('goal')}
+          placeholder={t('goals.goalPlaceholder')}
+          className="w-full px-3 py-3 border border-gray-300 dark:border-gray-600 rounded-lg text-sm sm:text-base focus:outline-none focus:ring-2 focus:ring-indigo-500 min-h-24 dark:bg-gray-700 dark:text-gray-100"
         />
+        {errors.goal && <p className="text-red-500 dark:text-red-400 text-xs sm:text-sm mt-1">{errors.goal.message}</p>}
+        <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">{t('goals.coachWillExplore')}</p>
       </div>
+
+      {submitError && (
+        <p role="alert" className="text-red-600 dark:text-red-400 text-sm">{submitError}</p>
+      )}
 
       {/* Buttons */}
       <div className="flex gap-2 justify-end">

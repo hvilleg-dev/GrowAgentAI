@@ -5,7 +5,7 @@
 [![GitHub Forks](https://img.shields.io/github/forks/hvilleg-dev/GrowAgentAI?style=social)](https://github.com/hvilleg-dev/GrowAgentAI)
 [![Discord Community](https://img.shields.io/badge/chat-discord-7289da?style=flat-square)](https://discord.gg/growagentai)
 
-**A conversational AI coaching platform with 7-stage GROW methodology goal tracking.**
+**A conversational AI coaching platform that turns the GROW framework into a simple five-step personal growth journey.**
 
 **Version:** 2.0.0 | **Release Date:** Nov 5, 2026  
 **Status:** ✅ Production Ready  
@@ -62,12 +62,14 @@ sleep 30
 
 See [Installation Guide](docs/01_INSTALLATION.md) for step-by-step instructions without Docker.
 
+For the simplified coaching method, see [Five-step coaching method](docs/COACHING_METHOD_5_STEPS.md). For the current implementation audit and next progress-engine design, see [implementation audit](docs/IMPLEMENTATION_AUDIT_ES.md) and [progress engine specification](docs/PROGRESS_ENGINE_SPEC.md).
+
 ## 📚 Documentation
 
 ### Quick Start & Setup
 | Document | Purpose |
 |----------|---------|
-| [**Quickstart (60 sec)**](QUICKSTART.md) | Get running in under a minute |
+| [**Quickstart (60 sec)**](docs/02_QUICK_START.md) | Get running in under a minute |
 | [**Full Installation**](docs/01_INSTALLATION.md) | Detailed setup for all platforms |
 
 ### v2.0 Backend Implementation (NEW!)
@@ -96,6 +98,8 @@ See [Installation Guide](docs/01_INSTALLATION.md) for step-by-step instructions 
 | [**FAQ**](docs/11_FAQ.md) | Common questions answered |
 | [**Troubleshooting**](docs/12_TROUBLESHOOTING.md) | Common issues & fixes |
 | [**Roadmap**](docs/13_ROADMAP.md) | Future features & vision |
+| [**Five-step method**](docs/COACHING_METHOD_5_STEPS.md) | User-facing coaching flow |
+| [**Progress engine**](docs/PROGRESS_ENGINE_SPEC.md) | Milestones, commitments, and measurable progress |
 
 ## ✨ Features
 
@@ -110,15 +114,16 @@ See [Installation Guide](docs/01_INSTALLATION.md) for step-by-step instructions 
 
 ### Core Coaching Engine
 - ✅ Conversational AI coaching powered by Claude + OpenAI
-- ✅ 7-stage GROW methodology with visual indicators
-- ✅ Goal setting & commitment tracking
-- ✅ Progress dashboard with analytics
+- ✅ Five-step coaching journey based on GROW with visual phase indicators
+- ✅ Goal creation and structured GROW context
+- 🧭 Five-step phase tracking in coaching sessions
+- 📝 Milestone-based progress analytics: specified as a next implementation phase
 - ✅ Session history & notes
 - ✅ Multi-language support (ES/EN)
 - ✅ Crisis detection and escalation
 
-### Knowledge Base
-- 📚 **20 comprehensive coaching frameworks** (Spanish + English)
+### Knowledge Base / RAG
+- 📚 **22 coaching framework documents** (11 Spanish + 11 English source documents)
 - 🎯 C.O.A.C.H. model (Ortiz & Webb)
 - ❓ 400+ coaching questions (McPheat)
 - 🏆 ICF best practices (Brooks & Vogt)
@@ -171,10 +176,9 @@ See [Installation Guide](docs/01_INSTALLATION.md) for step-by-step instructions 
 ```
 GrowAgentAI/
 ├── README.md                       # This file
-├── QUICKSTART.md                   # 60-second start guide
-├── ARCHITECTURE.md                 # System architecture
 ├── LICENSE                         # MIT License
 ├── CONTRIBUTING.md                 # Contributing guide
+├── CLA.md                          # Contributor License Agreement
 ├── CODE_OF_CONDUCT.md              # Community guidelines
 ├── SECURITY.md                     # Security reporting
 ├── CHANGELOG.md                    # Version history
@@ -212,9 +216,10 @@ GrowAgentAI/
 │  ├── COOKIES_POLICY.md
 │  └── COMPLIANCE.md
 │
-├── base_conocimientos/            # Coaching knowledge base
-│  ├── es/                         # Spanish frameworks (10 files)
-│  └── en/                         # English frameworks (10 files)
+├── .internal/base_conocimientos/ # Private/reference corpus and manual RAG ingestion source
+│  ├── es/                         # Spanish coaching documents
+│  └── en/                         # English coaching documents
+├── backend/base_conocimientos/    # Runtime system-prompt templates only
 │
 ├── backend/
 │  ├── PASO_2_SETUP_REPO.md              # Backend setup guide
@@ -267,7 +272,7 @@ GrowAgentAI/
 
 ## 🎓 Knowledge Base
 
-GrowAgentAI includes a comprehensive **20-file coaching knowledge base** covering:
+GrowAgentAI uses a PostgreSQL/pgvector RAG index for coaching knowledge retrieval. The source corpus supplied in `.internal/base_conocimientos/` contains 11 Spanish and 11 English documents. Its files are used as reference material and, when explicitly requested, as input to the manual ingestion script; they are not mounted into the running application container.
 
 ### Spanish (10 files)
 - Marco de Agente Coach
@@ -287,7 +292,7 @@ GrowAgentAI includes a comprehensive **20-file coaching knowledge base** coverin
 - Essential Questions
 - And more...
 
-**Access Knowledge Base:** [`base_conocimientos/`](base_conocimientos/)
+**Runtime retrieval:** `backend/src/utils/knowledgeSearch.ts` queries the `knowledge_chunks` table in PostgreSQL (`pgvector`). `backend/base_conocimientos/` contains only the small system-prompt templates loaded separately from RAG.
 
 ## 🤝 Contributing
 
@@ -363,7 +368,7 @@ See [ROADMAP.md](docs/13_ROADMAP.md) for:
 
 - **20+ coaching frameworks** in 2 languages
 - **400+ coaching questions** curated
-- **7-stage GROW methodology** visual tracking
+- **five-step coaching journey based on GROW** visual tracking
 - **3 platform targets** (Web, Desktop, Mobile)
 - **GDPR + CCPA ready**
 
