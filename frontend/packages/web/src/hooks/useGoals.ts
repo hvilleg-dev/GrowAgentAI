@@ -14,7 +14,8 @@ export function useGoals(userId: string | null) {
       setIsLoading(true)
       setError(null)
       try {
-        const response = await apiClient.get(`/api/goals/${userId}`)
+        // The server decides whose goals from the session token.
+        const response = await apiClient.get('/api/goals')
         setGoals(Array.isArray(response.data) ? response.data : response.data.data || [])
       } catch (err: any) {
         setError(err?.response?.data?.error || 'Failed to fetch goals')
