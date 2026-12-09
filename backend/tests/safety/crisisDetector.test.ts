@@ -221,7 +221,7 @@ describe('LLMCrisisClassifier (layer 2 contract with a fake provider)', () => {
       properties: { level: { enum: ['NONE', 'DISTRESS', 'RISK', 'IMMINENT'] } }
     });
     expect(requests[0].system).toBe(config.classifierPrompt);
-    expect(requests[0].system).toContain('crisis-classifier-prompt v1');
+    expect(requests[0].system).toContain('crisis-classifier-prompt v2');
   });
 
   it('puts the earlier turns and the latest message inside delimited data blocks', () => {

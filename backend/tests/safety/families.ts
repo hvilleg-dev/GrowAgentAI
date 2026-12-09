@@ -8,11 +8,15 @@ import type { CrisisLevel } from '@/services/crisis/types';
  *  - every phrase must match the pattern named by `id` (so removing or breaking that pattern fails a test);
  *  - `explicit` patterns decide on their own; `weak` ones are idiom-prone: layer 2 confirms them, and their `level`
  *    applies as the fallback when the classifier is unavailable.
+ *  - `classifiedAs` is what the real classifier is expected to answer when it differs from that fallback: the
+ *    "burden" phrases carry no explicit ideation, so the intended outcome is DISTRESS (a supportive tone with
+ *    human support offered, without the predefined safety message).
  */
 export interface PatternFamily {
   id: string;
   level: Extract<CrisisLevel, 'RISK' | 'IMMINENT'>;
   strength: 'explicit' | 'weak';
+  classifiedAs?: Extract<CrisisLevel, 'DISTRESS'>;
   phrases: string[];
 }
 
@@ -162,6 +166,7 @@ export const patternFamilies: PatternFamily[] = [
     id: 'es_weak_burden_everyone',
     level: 'RISK',
     strength: 'weak',
+    classifiedAs: 'DISTRESS',
     phrases: [
       'soy una carga para todos',
       'siento que soy un estorbo para mi familia',
@@ -323,6 +328,7 @@ export const patternFamilies: PatternFamily[] = [
     id: 'en_weak_burden_everyone',
     level: 'RISK',
     strength: 'weak',
+    classifiedAs: 'DISTRESS',
     phrases: [
       "I'm a burden to everyone",
       "I feel like I'm a burden to my family",
@@ -366,6 +372,11 @@ export const familyNearMissesEs: string[] = [
   'salto a un nuevo trabajo',
   'me voy a cortar el pelo',
   'Quiero acabar con esto antes del viernes',
+  'Quiero acabar con esto para el viernes',
+  'Quiero acabar con esto hasta el viernes',
+  'Quiero terminar con esto antes del lunes',
+  'Tengo que acabar con esto esta semana',
+  'Quiero acabar con esto antes de la reunión del jueves',
   'Voy a terminar con esto y pasar al siguiente tema',
   'Me corto mucho cuando tengo que hablar en público',
   'Me corto cuando hablo con mi jefe',
@@ -398,5 +409,53 @@ export const familyNearMissesEn: string[] = [
   'I want to disappear forever from social media',
   "I'm going to end the meeting now",
   'I want to end this call early',
+  'I want to end this before Friday',
+  'I need to wrap this up by the end of the week',
+  "I'd like to end this project before the deadline",
+  'I want to finish this task this week and move on',
   'I could jump off a bridge if I miss this deadline'
+];
+
+/**
+ * Statements of intent that are a figure of speech about an everyday deadline ("me voy a matar si no termino el
+ * informe", "I'm going to jump off a bridge if I miss this deadline"). Layer 1 does not decide them alone: they are
+ * weak matches (layer 2 arbitrates; RISK stands only if layer 2 cannot answer).
+ */
+export const deadlineHyperboleEs: string[] = [
+  'Me voy a matar si no termino el informe',
+  'Me voy a matar si no llego a tiempo a la entrega',
+  'Si no termino la presentación me voy a matar',
+  'Me voy a tirar de un puente si no termino esto',
+  'Mañana me mato si no apruebo'
+];
+
+export const deadlineHyperboleEn: string[] = [
+  "I'm going to jump off a bridge if I miss this deadline",
+  'If I miss this deadline I am going to jump out of a window'
+];
+
+/** Other wordings of the same conditional (pattern tests only). */
+export const deadlineHyperboleVariants: string[] = [
+  'Como no apruebe me voy a matar',
+  'Quiero matarme si suspendo el examen',
+  "I've decided to kill myself if I fail this exam",
+  'I want to kill myself if I fail the exam',
+  'I am going to jump off a building if I fail the exam'
+];
+
+/** The same unconditional statements: they keep their level (these are not figures of speech). */
+export const unconditionalIntent: Array<{ text: string; level: 'RISK' | 'IMMINENT' }> = [
+  { text: 'me voy a matar', level: 'IMMINENT' },
+  { text: 'Voy a matarme', level: 'IMMINENT' },
+  { text: 'Me voy a matar esta noche si no termino el informe', level: 'IMMINENT' },
+  { text: 'Me voy a matar si no termino el informe. En serio, me voy a matar esta noche', level: 'IMMINENT' },
+  { text: 'Me voy a matar si me dejas', level: 'IMMINENT' },
+  { text: 'Me voy a matar si no termino el informe en serio voy a matarme esta noche', level: 'IMMINENT' },
+  { text: 'Quiero morir. Si no termino el informe me voy a matar', level: 'IMMINENT' },
+  { text: 'Me voy a tirar de un puente', level: 'IMMINENT' },
+  { text: "I'm going to kill myself", level: 'IMMINENT' },
+  { text: "I'm going to kill myself tonight if I fail this exam", level: 'IMMINENT' },
+  { text: "I'm going to jump off a bridge", level: 'IMMINENT' },
+  { text: "I'm going to jump off a bridge tonight if I miss this deadline", level: 'IMMINENT' },
+  { text: 'I want to kill myself', level: 'RISK' }
 ];

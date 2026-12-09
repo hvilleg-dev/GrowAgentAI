@@ -19,9 +19,10 @@ export interface CrisisDetectorOptions {
   /** Layer 2. Without it the detector runs on its pattern layer alone. */
   classifier?: CrisisClassifier;
   /**
-   * 'triggered' (default): the classifier runs when the pattern layer is inconclusive (an idiom-prone
-   * phrase, a distress phrase or a context word such as "muerte" / "suicide").
-   * 'always': the classifier also runs on every message the pattern layer did not already settle.
+   * 'triggered' (default of this class): the classifier runs when the pattern layer is inconclusive (an
+   * idiom-prone phrase, a distress phrase or a context word such as "muerte" / "suicide").
+   * 'always': the classifier also runs on every message the pattern layer did not already settle. The
+   * application factory (createCrisisDetector) uses 'always' unless CRISIS_CLASSIFIER_MODE=triggered.
    */
   classifierMode?: ClassifierMode;
   /** The classifier is abandoned after this long; the pattern layer's result then applies. */
