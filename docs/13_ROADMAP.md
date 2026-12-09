@@ -2,6 +2,10 @@
 
 Vision, planned features, and community priorities.
 
+> **Status of this document:** a statement of direction, not a commitment. The dates below date from early
+> planning and are not a delivery schedule; items marked `[ ]` are ideas that have not been built. What is
+> implemented today is described in the [README](../README.md) and in [CHANGELOG.md](../CHANGELOG.md).
+
 ## Mission
 
 **Democratize AI-powered coaching for personal and professional growth.**
@@ -161,9 +165,9 @@ Make the GROW methodology accessible globally with intelligent AI guidance and s
 - [ ] On-premise deployment
 
 ### AI Model Options
-- [ ] Claude 3.5+ (current)
+- [ ] Additional Anthropic Claude models (Claude is supported as an optional provider today)
 - [ ] Local LLaMA option
-- [ ] OpenAI GPT-4 support
+- [ ] Additional OpenAI models (OpenAI is the primary provider today)
 - [ ] Custom fine-tuned models
 - [ ] Hybrid approaches
 
@@ -212,7 +216,7 @@ Top voted features get prioritized!
 
 ### Getting Involved
 
-1. Pick an issue: [GitHub Issues](https://github.com/[usuario]/growagentai/issues)
+1. Pick an issue: [GitHub Issues](https://github.com/hvilleg-dev/GrowAgentAI/issues)
 2. Comment "I want to help"
 3. Get assigned
 4. Open a PR
@@ -265,7 +269,7 @@ By end of 2026, we aim for:
 
 ## Questions?
 
-- [GitHub Discussions](https://github.com/[usuario]/growagentai/discussions)
+- [GitHub Discussions](https://github.com/hvilleg-dev/GrowAgentAI/discussions)
 - [Discord Community](https://discord.gg/growagentai)
 - Roadmap issues welcome!
 
@@ -273,6 +277,6 @@ By end of 2026, we aim for:
 
 **Help us build the future of AI coaching! 🚀**
 
-[Contribute →](../CONTRIBUTING.md) | [Sponsor →](https://github.com/sponsors/[usuario]) | [Discuss →](https://discord.gg/growagentai)
+[Contribute →](../CONTRIBUTING.md) | [Discuss →](https://discord.gg/growagentai)
 
 [Back to Docs](00_START_HERE.md)

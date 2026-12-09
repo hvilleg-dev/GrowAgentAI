@@ -1,518 +1,277 @@
 # Troubleshooting Guide
 
-Common issues and solutions.
+Common problems and fixes, using the real commands of the project. Backend commands run from `backend/`; web app
+commands run from `frontend/packages/web/`. For setup details see the [Installation Guide](01_INSTALLATION.md).
 
-## Installation Issues
+## Quick checks
 
-### Docker won't start
-
-**Error:** `Cannot connect to Docker daemon`
-
-**Solutions:**
 ```bash
-# On Windows/Mac: Start Docker Desktop
-open -a Docker
+# Is the backend up? (backend default port is 3000; /api/health answers too)
+curl http://localhost:3000/health          # expected: {"status":"ok", ...}
 
-# On Linux: Start Docker service
-sudo systemctl start docker
-
-# Verify Docker is running
-docker --version
-docker ps
+# Which migrations are applied or pending? (from backend/)
+npm run migrate:status
 ```
 
-### Port already in use
+The web app dev server is http://localhost:5173. Backend logs appear in the terminal that runs `npm run dev`
+(in production: `journalctl --user -u growagent-backend -n 100 --no-pager`).
 
-**Error:** `Port 3000 is already in use`
+## Starting the backend
 
-**Solutions:**
+### "Cannot find module" or other errors right after cloning
+
+Dependencies are missing or the command ran from the wrong folder.
+
 ```bash
-# Option 1: Change port in .env
-PORT=3001
-docker compose up -d
+cd backend
+rm -rf node_modules
+npm install              # or: pnpm install
+npm run dev
+```
 
-# Option 2: Kill existing process
-# Find process
+### The settings in `.env` are ignored
+
+The backend reads only `backend/.env`, from the folder where it is started. Check that the file is named `.env`
+(not `.env.local`), is in `backend/`, and that you start the backend from `backend/`. Restart the backend after
+editing it.
+
+### "JWT_SECRET must be set to a random value of at least 32 characters in production"
+
+With `NODE_ENV=production` the server refuses to start without a strong `JWT_SECRET`. Set one in `backend/.env`:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+```
+
+For local development, keep `NODE_ENV=development`.
+
+### "Port 3000 is already in use" (`EADDRINUSE`)
+
+Another process is using the port. Either stop it, or choose another port in `backend/.env` (`PORT=3001`) and
+update the web app to match (`VITE_API_URL=http://localhost:3001` in `.env.development.local`).
+
+```bash
+# find the process: macOS / Linux
 lsof -i :3000
-
-# Kill it
-kill -9 <PID>
-
-# Then restart
-docker compose up -d
+# Windows (PowerShell or cmd)
+netstat -ano | findstr :3000
 ```
 
-### Not enough disk space
+## Database
 
-**Error:** `No space left on device`
+### Connection refused (`ECONNREFUSED 127.0.0.1:5432`)
 
-**Solutions:**
-```bash
-# Check disk usage
-df -h
-
-# Clean up Docker
-docker system prune -a
-
-# Remove old images
-docker rmi $(docker images -q)
-
-# Remove volumes
-docker volume prune
-
-# Free up space and retry
-docker compose up -d
-```
-
-### Container exits immediately
-
-**Check logs:**
-```bash
-docker compose logs backend
-docker compose logs frontend
-docker compose logs database
-```
-
-**Common causes:**
-1. Database not ready - wait 30 seconds
-2. Environment variables missing - check `.env`
-3. Port conflicts - see above
-4. Memory issues - increase Docker resources
-
-## Database Issues
-
-### Database connection failed
-
-**Error:** `ECONNREFUSED 127.0.0.1:5432`
-
-**Solutions:**
-```bash
-# 1. Check database is running
-docker compose ps database
-
-# 2. Wait for database to initialize
-sleep 30
-
-# 3. Restart database
-docker compose restart database
-
-# 4. Check logs
-docker compose logs database
-
-# 5. Run migrations
-docker compose exec backend npm run migrate
-```
-
-### "FATAL: role 'user' does not exist"
-
-**Error:** Authentication failed
-
-**Solutions:**
-```bash
-# 1. Check .env has correct credentials
-grep DB_USER .env
-grep DB_PASSWORD .env
-
-# 2. Recreate database
-docker compose down
-docker compose up -d database
-sleep 30
-docker compose exec backend npm run migrate
-```
-
-### "Column does not exist"
-
-**Error:** `column "field" does not exist`
-
-**Solutions:**
-```bash
-# 1. Run migrations
-docker compose exec backend npm run migrate
-
-# 2. Reset database (development only!)
-docker compose exec database dropdb -U postgres growagentai
-docker compose exec backend npm run migrate
-```
-
-### Very slow database queries
-
-**Performance tuning:**
-```bash
-# 1. Check indexes
-docker compose exec database psql -U postgres -d growagentai -c "\d+ tablename"
-
-# 2. Analyze queries
-docker compose exec backend npm run analyze:queries
-
-# 3. Enable query logging
-export LOG_LEVEL=debug
-docker compose up -d backend
-
-# 4. Consider archiving old data
-docker compose exec backend npm run archive-sessions
-```
-
-## API/Backend Issues
-
-### Backend won't start
-
-**Error:** `Cannot find module`
-
-**Solutions:**
-```bash
-# 1. Reinstall dependencies
-docker compose exec backend npm install
-
-# 2. Clear node_modules
-docker compose exec backend rm -rf node_modules
-docker compose exec backend npm install
-
-# 3. Rebuild containers
-docker compose down
-docker compose up -d --build backend
-```
-
-### API returns 500 errors
-
-**Solutions:**
-```bash
-# 1. Check backend logs
-docker compose logs -f backend
-
-# 2. Check environment variables
-docker compose exec backend env | grep -E "ANTHROPIC|DATABASE"
-
-# 3. Test API health
-curl http://localhost:3001/health
-
-# 4. Check file permissions
-docker compose exec backend ls -la /app
-```
-
-### Claude API authentication fails
-
-**Error:** `401 Unauthorized`
-
-**Solutions:**
-```bash
-# 1. Verify API key
-echo $ANTHROPIC_API_KEY
-
-# 2. Check in .env file
-grep ANTHROPIC_API_KEY .env
-
-# 3. Regenerate key at https://console.anthropic.com/
-# Then update .env and restart:
-docker compose restart backend
-```
-
-### "Rate limit exceeded"
-
-**Error:** Too many API requests
-
-**Solutions:**
-```bash
-# 1. Wait - rate limits reset hourly
-sleep 3600
-
-# 2. Check usage
-curl -H "Authorization: Bearer $ANTHROPIC_API_KEY" \
-  https://api.anthropic.com/usage
-
-# 3. Add delays in code
-const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
-await delay(1000); // Wait 1 second between requests
-
-# 4. Upgrade to higher tier
-# Go to console.anthropic.com for paid plans
-```
-
-## Frontend Issues
-
-### Frontend blank page
-
-**Solutions:**
-```bash
-# 1. Check frontend is running
-docker compose ps frontend
-
-# 2. View logs
-docker compose logs -f frontend
-
-# 3. Check browser console (F12)
-# Look for JavaScript errors
-
-# 4. Hard refresh
-Ctrl+Shift+R (Windows/Linux)
-Cmd+Shift+R (Mac)
-
-# 5. Clear cache
-docker compose restart frontend
-```
-
-### API connection errors
-
-**Error:** `Failed to fetch from http://localhost:3001`
-
-**Solutions:**
-```bash
-# 1. Check API is running
-curl http://localhost:3001/health
-
-# 2. Check CORS configuration
-# In backend, verify origin is whitelisted
-
-# 3. Check browser network tab (F12)
-# Look for 401, 403, or connection errors
-
-# 4. Verify .env has correct API URL
-grep VITE_API_URL frontend/web/.env
-
-# 5. Restart both services
-docker compose restart backend frontend
-```
-
-### Styling looks broken
-
-**Solutions:**
-```bash
-# 1. Clear TailwindCSS cache
-docker compose exec frontend rm -rf node_modules/.vite
-
-# 2. Rebuild frontend
-docker compose restart frontend
-
-# 3. Hard refresh browser
-Ctrl+Shift+R
-
-# 4. Check CSS generation
-docker compose logs frontend | grep -i css
-```
-
-## Chat & Coaching Issues
-
-### No response from Claude
-
-**Solutions:**
-```bash
-# 1. Check API key and quota
-docker compose logs backend | grep -i anthropic
-
-# 2. Check message is being sent
-# Browser F12 -> Network -> Look for POST to /sessions/*/messages
-
-# 3. Check response streaming
-# Response should start within 2-5 seconds
-
-# 4. Review API limits
-# Rate limiting? Size limit?
-```
-
-### Incomplete responses
-
-**Solutions:**
-```bash
-# 1. Check API token limits
-# Claude has max tokens per request (100K)
-
-# 2. Check request body size
-# Messages shouldn't exceed 10MB
-
-# 3. Increase timeout in frontend
-// In axios config: timeout: 30000 (30 seconds)
-
-# 4. Check for network issues
-# Slow connection? Try again
-```
-
-### Messages not saving to database
-
-**Solutions:**
-```bash
-# 1. Check database connection
-docker compose exec backend npm run test:db
-
-# 2. View database logs
-docker compose logs database
-
-# 3. Check Prisma is working
-docker compose exec backend npm run prisma:studio
-
-# 4. Verify permissions
-docker compose exec backend npm run validate:permissions
-```
-
-## Performance Issues
-
-### Slow page load
-
-**Solutions:**
-```bash
-# 1. Check network tab in browser (F12)
-# Identify slow requests
-
-# 2. Check backend response times
-docker compose logs backend | grep "response time"
-
-# 3. Clear browser cache
-Ctrl+Shift+Delete
-
-# 4. Check for large data transfers
-# Limit list sizes with pagination
-
-# 5. Enable compression
-# Verify gzip is enabled in Nginx
-```
-
-### High CPU/Memory usage
-
-**Solutions:**
-```bash
-# 1. Check resource usage
-docker stats
-
-# 2. Increase Docker resources
-# Docker Desktop Settings -> Resources
-# Increase CPU & Memory
-
-# 3. Check for memory leaks
-docker compose logs backend | grep -i "memory\|heap"
-
-# 4. Optimize queries
-# Add indexes to frequently queried fields
-```
-
-### Slow API responses
-
-**Solutions:**
-```bash
-# 1. Profile endpoint
-npm run profile:endpoint -- POST /sessions/:id/messages
-
-# 2. Check database indexes
-docker compose exec database psql -U postgres -d growagentai -c "\d+ messages"
-
-# 3. Add missing indexes
-docker compose exec backend npm run add:missing-indexes
-
-# 4. Cache frequently accessed data
-# Use Redis for caching
-```
-
-## Authentication Issues
-
-### "Invalid token" error
-
-**Error:** `401 Unauthorized`
-
-**Solutions:**
-```bash
-# 1. Try logging in again
-# Token may have expired
-
-# 2. Clear localStorage
-# Browser F12 -> Application -> Clear Storage
-
-# 3. Check token in .env is correct
-echo $JWT_SECRET
-
-# 4. Verify token algorithm
-# Ensure HS256 is used
-```
-
-### Can't login
-
-**Error:** `Invalid credentials`
-
-**Solutions:**
-```bash
-# 1. Check user exists in database
-docker compose exec backend npm run test:user:exists -- demo@growagentai.com
-
-# 2. Reset password
-docker compose exec backend npm run reset:password -- demo@growagentai.com
-
-# 3. Check password hash
-# Passwords should be hashed with bcrypt
-
-# 4. Try OAuth login (Google/GitHub)
-```
-
-## Email/Notification Issues
-
-### Not receiving emails
-
-**Error:** Emails not arriving
-
-**Solutions:**
-```bash
-# 1. Check SMTP configuration
-docker compose logs backend | grep -i "smtp\|mail"
-
-# 2. Verify credentials in .env
-grep SMTP .env
-
-# 3. Check spam folder
-
-# 4. Verify sender email is configured
-grep SMTP_FROM .env
-
-# 5. Test manually
-docker compose exec backend npm run test:email -- test@example.com
-```
-
-## Logging & Debugging
-
-### Enable debug logs
+PostgreSQL is not running or `DATABASE_URL` points to the wrong host, port or database.
 
 ```bash
-# 1. Set environment variable
-export LOG_LEVEL=debug
-
-# 2. Restart services
-docker compose up -d
-
-# 3. View logs
-docker compose logs -f backend
-
-# 4. Search for errors
-docker compose logs backend | grep ERROR
+pg_isready                                  # is a local server accepting connections?
+psql "$DATABASE_URL" -c "SELECT 1;"         # does the URL in your environment work?
 ```
 
-### View detailed request logs
+Start PostgreSQL, or correct `DATABASE_URL` in `backend/.env`. For a hosted database such as Neon, use the
+connection string exactly as the provider gives it; it includes `sslmode=require`, which hosted databases
+that require TLS need.
+
+### `extension "vector" is not available` or `type "vector" does not exist`
+
+The database does not have the pgvector extension. Install pgvector for your PostgreSQL version (see the
+[pgvector README](https://github.com/pgvector/pgvector)), then enable it in the database:
 
 ```bash
-# Enable Morgan HTTP logger
-export HTTP_LOG_FORMAT=combined
-
-# Restart backend
-docker compose restart backend
-
-# View logs
-docker compose logs backend
+psql growagentai -c "CREATE EXTENSION IF NOT EXISTS vector;"
 ```
 
-### Database query logs
+This needs a role that may create extensions. On Neon the extension is available.
+
+### "Baseline migration refused to run: the database has only part of the schema"
+
+The target database already contains some, but not all, of the application's tables, and the first migration
+will not guess how to complete them. Point `DATABASE_URL` at a new, empty database (for example create another
+one with `createdb growagentai_dev`) and start the backend again. Do not edit tables by hand.
+
+### `relation "..." does not exist` or `column "..." does not exist`
+
+The schema is behind the code. Check and apply the migrations:
 
 ```bash
-# Enable Prisma query logging
-export LOG_QUERIES=true
-
-# Restart backend
-docker compose restart backend
-
-# View logs
-docker compose logs backend | grep Query
+npm run migrate:status      # lists Applied and Pending migrations
+npm run migrate             # applies the pending ones (all in one transaction)
 ```
 
-## Getting More Help
+Pending migrations are applied automatically when the backend starts, unless `DB_RUN_MIGRATIONS=false` is set.
+If a migration fails, none of the pending ones are applied; fix the cause shown in the error and run it again.
+Take a backup or snapshot before migrating a database that holds real data. `npm run migrate:revert` reverts only
+the last migration, and the first (baseline) migration cannot be reverted.
 
-1. **Search** [FAQ](11_FAQ.md)
-2. **Check** [Full Documentation](00_START_HERE.md)
-3. **Search GitHub** [Issues](https://github.com/[usuario]/growagentai/issues)
-4. **Ask in** [GitHub Discussions](https://github.com/[usuario]/growagentai/discussions)
-5. **Join** [Discord Community](https://discord.gg/growagentai)
-6. **Report bug** on [GitHub](https://github.com/[usuario]/growagentai/issues/new)
+### "DATABASE_URL is not set"
+
+Printed by the migration commands when `backend/.env` is missing or has no `DATABASE_URL`. See
+"The settings in `.env` are ignored" above.
+
+## Running the tests
+
+### "Integration tests need a Postgres test database but could not connect"
+
+The integration project needs a database it may wipe. Start the disposable one (Docker must be running) or point
+`TEST_DATABASE_URL` at your own:
+
+```bash
+npm run test:db:up
+npm run test:integration
+npm run test:db:down
+```
+
+### "Refusing to run integration tests: ..."
+
+The safety checks accepted nothing: `TEST_DATABASE_URL` must use a local host (`localhost`, `127.0.0.1`, `::1`
+or `postgres`) and a database name that ends in `_test`. See the [Testing Guide](07_TESTING.md).
+
+### `npm test` fails but `npm run test:unit` passes
+
+`npm test` also runs the integration project, which needs the test database. Start it with
+`npm run test:db:up`, or run only the unit tests.
+
+## API and requests
+
+### The browser reports a CORS error
+
+The backend only accepts browser requests from `http://localhost:3000`, `http://localhost:5173`, the project's
+deployed web addresses and the single origin in `CORS_ORIGIN`. If the dev server picked another port (for
+example 5174 because 5173 was busy), set it exactly, without a trailing slash, and restart the backend:
+
+```env
+CORS_ORIGIN=http://localhost:5174
+```
+
+### 429 "Demasiadas solicitudes, intenta más tarde"
+
+A rate limit was reached. The response includes `retryAfter` (seconds). Wait and retry. Limits are per client IP
+(default 300 per minute), per signed-in user (120 per minute), per user for chat messages (10 per minute and 200
+per day), plus limits on sign-in and registration attempts. The first four can be changed with
+`RATE_LIMIT_IP_PER_MINUTE`, `RATE_LIMIT_USER_PER_MINUTE`, `CHAT_MAX_PER_MINUTE` and `CHAT_MAX_PER_DAY` in
+`backend/.env`. Counters live in memory, so restarting the backend clears them.
+
+When the backend runs behind a reverse proxy and many different users hit the limit together, the proxy's address
+is being used as the client address: set `TRUST_PROXY` (see [Deployment](08_DEPLOYMENT.md#backend-configuration)).
+
+### 400 "message must be text of at most 5000 characters"
+
+The chat message is too long. Send a shorter message.
+
+### 500 errors
+
+Read the backend log (the terminal, or `journalctl` in production). The same lines are written to
+`backend/logs/combined.log` and `backend/logs/error.log`. For more detail set `LOG_LEVEL=debug` in `backend/.env`
+and restart. In `NODE_ENV=development`, database queries are logged as well.
+
+## Web app
+
+### Blank page, or "Failed to fetch" / network errors
+
+1. Open the browser console (F12) and the Network tab and look at the failing request.
+2. Check that the backend answers: `curl http://localhost:3000/health`.
+3. The app calls the address in `VITE_API_URL`. For a local backend, create
+   `frontend/packages/web/.env.development.local` containing `VITE_API_URL=http://localhost:3000`.
+4. Restart `npm run dev`: Vite reads the `.env` files only when it starts.
+5. If the Network tab shows a CORS error, see "The browser reports a CORS error" above.
+
+### `npm install` reports peer-dependency conflicts
+
+```bash
+npm install --legacy-peer-deps      # the same flag the Vercel build uses
+```
+
+### Styling looks broken or stale
+
+Stop the dev server, clear Vite's cache and start it again, then hard-refresh the browser
+(Ctrl+Shift+R, or Cmd+Shift+R on macOS):
+
+```bash
+rm -rf node_modules/.vite
+npm run dev
+```
+
+### Port 5173 is in use
+
+Vite starts on the next free port (for example 5174) and prints it. Open that address and add it to
+`CORS_ORIGIN` as described above, or free port 5173.
+
+## Chat and coaching
+
+### The coach does not answer, or the chat shows an error
+
+Check the backend log for these lines:
+
+- `Provider openai skipped: disabled or missing apiKey/model` at startup: `OPENAI_API_KEY` is missing in
+  `backend/.env`. Set it and restart the backend. Without a configured provider the chat request fails.
+- `provider_fallback: ... failed, trying next provider`: a provider call failed (an invalid key, no quota, or a
+  model name that your account cannot use) and the next provider was tried. Check the key and the usage limits
+  in your OpenAI account, and the model names in `OPENAI_MODEL` and `OPENAI_FALLBACK_MODEL`. When every
+  provider fails, the chat request returns an error status (typically 502 with code `PROVIDER_ERROR`).
+- Anthropic is not used even though a key is set: it is registered only when both `ANTHROPIC_API_KEY` and
+  `ANTHROPIC_MODEL` are set.
+
+Replies are returned in one piece when the model has finished, so a long reply appears all at once.
+
+### Replies are cut short
+
+The reply length is capped by `OPENAI_MAX_COMPLETION_TOKENS` (default 2048). Raise it in `backend/.env` and
+restart the backend.
+
+### The coach does not use the knowledge base
+
+Retrieval reads the `knowledge_chunks` table. It is empty until chunks are loaded with `npm run seed:kb`, which
+is a manual task that needs a source corpus (see the [Installation Guide](01_INSTALLATION.md#knowledge-base-optional));
+the coach still answers without it. If the backend log shows `Knowledge search failed`, check that the
+migrations are applied (`npm run migrate:status`) and that the pgvector extension is enabled.
+
+### Messages are not saved
+
+Look for database errors in the backend log, then check the connection and the schema:
+
+```bash
+npm run migrate:status
+```
+
+## Authentication
+
+### "Invalid credentials" when signing in
+
+Check the email and the password (the email is not case-sensitive). There is no pre-created demo account:
+register a user in the web app. On a local development database you can always register a new one.
+
+### 401 "Invalid token" or you are signed out
+
+Session tokens are valid for 24 hours. Sign in again. If it keeps happening, clear the site's stored data in the
+browser (F12, Application, Local Storage) and sign in again. Changing `JWT_SECRET` signs everyone out.
+
+### Two-factor code is rejected
+
+Codes come from an authenticator app (TOTP) and depend on the device clock: make sure the phone's time is
+set automatically. The second step must be completed within 5 minutes of the password step; otherwise sign in
+again.
+
+## Production server
+
+For the deployed backend (systemd user unit, see [`deploy/README.md`](../deploy/README.md)):
+
+```bash
+systemctl --user status growagent-backend
+journalctl --user -u growagent-backend -n 100 --no-pager
+curl -fsS http://localhost:3000/health
+systemctl --user restart growagent-backend
+```
+
+If a deployment misbehaves, follow the rollback steps in [`deploy/README.md`](../deploy/README.md#rollback). The
+deployment script prints them when a step fails. Take a database snapshot before reverting any migration.
+
+## Getting more help
+
+1. Search the [FAQ](11_FAQ.md) and the [documentation index](00_START_HERE.md).
+2. Search or open a [GitHub issue](https://github.com/hvilleg-dev/GrowAgentAI/issues). Include your Node version
+   (`node -v`), the command you ran, and the relevant log lines. Remove API keys, tokens, passwords and
+   connection strings first.
+3. For a security problem, follow [SECURITY.md](../SECURITY.md) instead of opening a public issue.
 
 ---
 

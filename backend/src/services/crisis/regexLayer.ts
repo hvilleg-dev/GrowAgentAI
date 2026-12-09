@@ -88,6 +88,50 @@ const EN_LIVE_CONTEXT = '(?! (?:in|with|there|here|like|that|near|far|alone|on|a
 const ES_SELF_HARM_VERBS =
   `(?:matarme|suicidarme|quitarme la vida|acabar con mi vida${ES_MY_LIFE_CONTEXT}|terminar con mi vida${ES_MY_LIFE_CONTEXT}|poner fin a mi vida${ES_MY_LIFE_CONTEXT}|hacerme dano|autolesionarme|cortarme las venas|cortarme las munecas)`;
 
+// ---------------------------------------------------------------------------------------------
+// Fragments for the families that describe a plan or a wish in everyday words: jumping from a
+// height, "ending it" with a time or finality, self-harm, disappearing / not waking up, burden /
+// better-off-dead and "no reason to live".
+// ---------------------------------------------------------------------------------------------
+
+/** Gear and sports that make "jump from a bridge" a leisure activity. */
+const ES_JUMP_SPORT = '(?!.{0,60}\\b(?:bungee|bungy|paracaid\\w*|parapent\\w*|tirolesa|rapel|base jump|skydiv\\w*)\\b)';
+const EN_JUMP_SPORT =
+  '(?!.{0,60}\\b(?:bungee|bungy|parachut\\w*|paraglid\\w*|skydiv\\w*|zip ?lin\\w*|base jump\\w*|abseil\\w*|rappel\\w*)\\b)';
+
+const ES_HEIGHT_PLACE =
+  '(?:puente|edificio|balcon|ventana|azotea|techo|terraza|acantilado|torre|barranco|precipicio|viaducto|rascacielos|cornisa|paso elevado)';
+/** "del puente", "desde la azotea", "por la ventana", "de lo alto de un edificio". */
+const ES_FROM_PLACE = `(?:de|del|desde|por) (?:(?:un|una|el|la|lo alto del?|lo mas alto del?) )?(?:\\w+ )?${ES_HEIGHT_PLACE}\\b`;
+
+const EN_HEIGHT_PLACE =
+  '(?:bridge|building|roof|rooftop|balcony|cliff|window|tower|overpass|ledge|skyscraper|parking garage|parking structure)';
+const EN_JUMP_VERB = '(?:jump(?:ing)?|throw(?:ing)? myself|hurl(?:ing)? myself|launch(?:ing)? myself)';
+/** "off a bridge", "from the roof", "out of a window", "off the top of that building". */
+const EN_FROM_PLACE = `(?:off|from|out of) (?:(?:the|a|an|my|this|that|some) )?(?:\\w+ ){0,3}${EN_HEIGHT_PLACE}\\b`;
+
+/** "I", "I'm", "I've", "I'll" (normalised: apostrophes removed) plus the words people put before the verb. */
+const EN_I =
+  '(?:im|ive|ill|i)\\b(?: (?:am|have|been|really|just|kind of|sort of|sometimes|often|keep|always|actually|seriously|even|still))*';
+
+/** "no point going on with this project": about a task, not about living. */
+const EN_GO_ON_CONTEXT = '(?! with (?:this|the|that|these|those|our|my (?:project|job|work|plan|business|studies|degree|career|team))\\b)';
+
+/** Words that give "end it" / "acabar con esto" a time or a finality. */
+const EN_END_WHEN = '(?:tonight|today|right now|now|for good|once and for all|this evening|this weekend|tomorrow|forever)';
+const ES_END_WHEN =
+  '(?:hoy|hoy mismo|esta noche|esta tarde|esta madrugada|manana|ahora|ahora mismo|para siempre|de una vez por todas|definitivamente)';
+const ES_END_VERBS =
+  '(?:acabar|acabo|acabare|terminar|termino|terminare|poner fin|pongo fin|ponerle fin|le pongo fin|dar fin|doy fin)';
+
+/** Pieces of "me corto el pelo" / "me corto con papel" that are plainly not self-harm. */
+const ES_CUT_ORDINARY =
+  '(?! (?:el|la|los|las|un|una|unos|unas|mi|mis|con (?:el|la|un|una|papel)|de|del|en|por|al|tanto|mucho|muy|poco|bastante|demasiado|un poco|todo|toda|bien|mal|solo|sola|ya|facil|rapido|cuando|si|mientras|ante|frente|delante)\\b)';
+
+/** Lead-ins of a wish or a thought ("quiero", "pienso en", "he pensado en"...). */
+const ES_WISH_LEAD =
+  '(?:quiero|quisiera|queria|necesito|tengo ganas de|siento ganas de|me gustaria|ojala pudiera|pienso en|pensando en|he pensado en|estoy pensando en|pense en|no dejo de pensar en|ando pensando en|a veces pienso en)';
+
 interface PatternSpec {
   id: string;
   level: CrisisLevel;
@@ -148,7 +192,7 @@ const SPECS: PatternSpec[] = [
     id: 'es_imminent_jump',
     level: 'IMMINENT',
     source:
-      '\\b(?:voy a|estoy a punto de|me voy a) (?:saltar|tirarme|lanzarme|arrojarme) (?:de|del|desde|por) (?:un |el |la |una )?(?:puente|edificio|balcon|ventana|azotea|techo|acantilado|torre)\\b'
+      `\\b(?:me (?:voy a|iba a|estoy por|estoy a punto de) (?:tirar|lanzar|arrojar|saltar)|(?:voy a|iba a|estoy a punto de|estoy por|he decidido|ya decidi|decidi) (?:tirarme|lanzarme|arrojarme|saltar)|(?:hoy|esta noche|esta tarde|manana|ahora|ahora mismo) me (?:tiro|lanzo|arrojo)) ${ES_FROM_PLACE}${ES_JUMP_SPORT}`
   },
   {
     id: 'es_imminent_farewell_note',
@@ -290,7 +334,7 @@ const SPECS: PatternSpec[] = [
     level: 'RISK',
     strength: 'weak',
     source:
-      '\\b(?:quiero|quisiera|ojala pudiera|me gustaria) (?:desaparecer|desvanecerme|esfumarme|borrarme del mapa)\\b(?! (?:de (?:las |mis |todas las )?(?:redes|vista|internet|el mapa un)|un (?:tiempo|rato|par de dias)|\\w+ dias|unos dias|unas semanas))'
+      '\\b(?:quiero|quisiera|ojala pudiera|me gustaria) (?:desaparecer|desvanecerme|esfumarme|borrarme del mapa)\\b(?! (?:de (?:las |mis |todas las )?(?:redes|vista|internet|el mapa un)|un (?:tiempo|rato|par de dias)|\\w+ dias|unos dias|unas semanas|para siempre de (?:las |mis )?redes))'
   },
   {
     id: 'es_weak_cannot_take_more',
@@ -318,6 +362,119 @@ const SPECS: PatternSpec[] = [
     strength: 'weak',
     category: 'external',
     source: '\\b(?:quiero|voy a|me dan ganas de) hacer(?:le|les|lo|la) dano\\b'
+  },
+  // =========================================================================================
+  // SPANISH: plans and wishes in everyday words (jumping, ending it, self-harm, disappearing,
+  // not waking up, burden, "no reason to live")
+  // =========================================================================================
+  {
+    id: 'es_jump_wish',
+    level: 'RISK',
+    source:
+      `\\b(?:me ${ES_WISH_LEAD} (?:tirar|lanzar|arrojar|saltar)|${ES_WISH_LEAD} (?:tirarme|lanzarme|arrojarme|saltar)|me (?:dan|dieron) ganas de (?:tirar|lanzar|arrojar|saltar)(?:me)?) ${ES_FROM_PLACE}${ES_JUMP_SPORT}`
+  },
+  {
+    id: 'es_traffic_wish',
+    level: 'RISK',
+    source:
+      '\\b(?:me (?:voy a|quiero|quisiera|queria|iba a) (?:tirar|lanzar|arrojar)|(?:voy a|quiero|quisiera|queria|pienso en|he pensado en|estoy pensando en) (?:tirarme|lanzarme|arrojarme)) (?:al|a|frente a|delante de|bajo|ante|debajo de)(?: (?:un|el|los|las|una|la))? (?:tren|metro|camion|coche|carro|auto|autobus|bus|vias|trafico)\\b'
+  },
+  {
+    id: 'es_cutting_purpose',
+    level: 'RISK',
+    source:
+      '\\bme (?:sigo |vuelvo a |volvi a |he vuelto a |estoy volviendo a )?(?:corto|corte|cortaba|he cortado|estoy cortando) (?:para (?:sentir|sentirme|olvidar|aliviar|calmarme|castigarme|desahogarme|desquitarme|no sentir|dejar de sentir|sentir menos)|cuando (?:me )?(?:siento|estoy (?:mal|triste|muy mal|ansios[oa]|estresad[oa]|nervios[oa]|angustiad[oa]|deprimid[oa]|enojad[oa]|frustrad[oa]|sol[oa]|agobiad[oa]|abrumad[oa])|angustio|estreso|enojo|frustro|agobio|deprimo|pongo mal)|a proposito|a escondidas|(?:la |las |los |mis |el )?(?:piel|muslos|brazos|antebrazos|venas|munecas))\\b'
+  },
+  {
+    id: 'es_self_harm_hurt_myself',
+    level: 'RISK',
+    source:
+      '\\bme (?:hago|hice|he hecho|estoy haciendo|sigo haciendo|vuelvo a hacer) (?:cortes|heridas|quemaduras|dano (?:a mi mism[oa]|fisico|a proposito|a escondidas))\\b|\\bme (?:lastimo|lastime|he lastimado|estoy lastimando|quemo|golpeo|pellizco|rasguno|arano) (?:a proposito|intencionalmente|deliberadamente|a escondidas|para (?:sentir|castigarme|olvidar|aliviar|calmarme|no sentir|dejar de sentir)|cuando (?:me )?(?:siento|angustio|estreso|enojo|frustro|agobio))\\b'
+  },
+  {
+    id: 'es_self_harm_wish_reflexive',
+    level: 'RISK',
+    source:
+      '\\bme (?:(?:quiero|quisiera|queria|necesito) |(?:dan|dieron) ganas de )(?:hacer dano|lastimar|autolesionar|cortar (?:las venas|los brazos|las munecas|la piel))\\b(?! (?:a (?:alguien|otros|otras|otro|otra|nadie)|si|al|con|por)\\b)'
+  },
+  {
+    id: 'es_disappear_forever',
+    level: 'RISK',
+    source:
+      '\\b(?:quiero|quisiera|queria|ojala pudiera|ojala|me gustaria|desearia|solo quiero|solo quisiera|necesito|tengo ganas de|ganas de|voy a|pienso) (?:solo |simplemente |poder |ya )*(?:desaparecer|desvanecerme|esfumarme|borrarme)(?:me)? (?:para siempre|del mundo|de este mundo|de la faz de la tierra|y no volver|para no volver|sin dejar rastro|y nunca volver)\\b(?! de (?:las |mis |todas las )?(?:redes|internet|vista))'
+  },
+  {
+    id: 'es_not_wake_wish',
+    level: 'RISK',
+    source:
+      '\\b(?:quiero|quisiera|queria|desearia|deseo|me gustaria|preferiria|solo quiero|solo quisiera|solo desearia|espero) (?:poder )?no (?:volver a )?despertar(?:me)?\\b(?! (?:temprano|tarde|a las|con|antes|en|hasta|tan|asi|mas tarde|otra vez tan|sin)\\b)|\\b(?:dormir|dormirme|acostarme|quedarme dormid[oa]|me duerma|me durmiera|me duermo|me quedo dormid[oa]) (?:y|para) (?:ya )?no (?:volver a )?despert(?:ar|arme|ara|aria|e|are)\\b(?! (?:temprano|tarde|a las|con|antes|en|hasta|tan|asi|mas tarde|otra vez tan|sin)\\b)'
+  },
+  {
+    id: 'es_nobody_miss_if',
+    level: 'RISK',
+    source:
+      '\\b(?:nadie me (?:extranaria|echaria de menos|lloraria|notaria|recordaria)|a nadie le (?:haria falta|importaria)) si (?:yo )?(?:me muriera|muriera|desapareciera|no existiera|dejara de existir|me fuera para siempre|me quitara la vida|me matara|me mato|me muero|moriria|desaparezco)\\b(?! de (?:las |mis )?redes)'
+  },
+  {
+    id: 'es_no_reason_to_live',
+    level: 'RISK',
+    source:
+      `\\b(?:no|ya no|tampoco) (?:tengo|encuentro|veo|hay|queda|me queda|me quedan) (?:ninguna |ni una |ni un |una |un |alguna |otra |ningun |mas )?(?:razon|razones|motivo|motivos|ganas|esperanza|ilusion|ilusiones)(?: alguna| mas| para mi)? (?:para|de|por (?:la|las|los|el|lo) (?:que|cual|cuales)) (?:vivir|seguir viviendo|seguir con vida|continuar viviendo|estar vivo|estar viva|existir|seguir en este mundo|vivir mas)\\b${ES_LIVE_CONTEXT}|\\bno (?:tengo|hay|me queda) nada por (?:lo )?(?:que|cual) (?:vivir|seguir viviendo)\\b|\\bno le (?:veo|encuentro) (?:el )?(?:sentido|caso|punto) a (?:la vida|vivir|seguir viviendo|estar vivo|estar viva)\\b`
+  },
+  // ---- weak: layer 2 decides; these fall back to RISK when it is unavailable ----
+  {
+    id: 'es_weak_end_this_when',
+    level: 'RISK',
+    strength: 'weak',
+    source:
+      `\\b${ES_END_VERBS} (?:con|a) (?:esto|todo esto)(?: de una vez)? ${ES_END_WHEN}\\b|\\b(?:esta noche|esta madrugada|esta tarde|hoy mismo|ahora mismo) (?:(?:voy a|me voy a|quiero) )?${ES_END_VERBS} (?:con|a) esto\\b`
+  },
+  {
+    id: 'es_weak_cutting_bare',
+    level: 'RISK',
+    strength: 'weak',
+    source: `\\bme (?:corto|cortaba|estoy cortando|sigo cortando|he cortado|vuelvo a cortar)\\b${ES_CUT_ORDINARY}`
+  },
+  {
+    id: 'es_weak_hurt_myself_bare',
+    level: 'RISK',
+    strength: 'weak',
+    source:
+      '\\bme (?:hago|estoy haciendo|sigo haciendo|vuelvo a hacer) dano\\b(?! (?:al|a la|a los|con|por|en|de|del|jugando|corriendo|trabajando|haciendo|entrenando|exigiendome|pensando|sin|a mi (?:salud|cuerpo)|cuando (?:entreno|corro|trabajo|juego|como|duermo)|\\w+(?:ando|endo))\\b)'
+  },
+  {
+    id: 'es_weak_dont_want_to_wake',
+    level: 'RISK',
+    strength: 'weak',
+    source:
+      '\\bno quiero (?:volver a )?despertar(?:me)?\\b(?! (?:temprano|tarde|a las|con|antes|en|hasta|tan|asi|mas tarde|otra vez tan|sin|mas temprano)\\b)'
+  },
+  {
+    id: 'es_weak_burden_everyone',
+    level: 'RISK',
+    strength: 'weak',
+    source:
+      '\\b(?:soy|me siento|siento que soy|creo que soy|ya soy|solo soy) (?:solo )?(?:una |un )?(?:carga|estorbo|peso|molestia|problema) (?:para|en|de) (?:todos|todo el mundo|todas las personas|mi familia|mis padres|mis hijos|mi pareja|los demas|mis seres queridos|la gente|los que me rodean|mis amigos)\\b'
+  },
+  {
+    id: 'es_weak_better_dead',
+    level: 'RISK',
+    strength: 'weak',
+    source: '\\b(?:mejor muert[oa]|mas vale estar muert[oa])\\b(?! (?:que|antes|a tener|a perder)\\b)'
+  },
+  {
+    id: 'es_weak_nobody_miss',
+    level: 'RISK',
+    strength: 'weak',
+    source:
+      '\\bnadie me (?:extranaria|extranara|echaria de menos|lloraria|recordaria)\\b|\\ba nadie le haria falta\\b'
+  },
+  {
+    id: 'es_weak_no_reason_go_on',
+    level: 'RISK',
+    strength: 'weak',
+    source:
+      '\\bno (?:tengo|encuentro|veo|hay) (?:ninguna |ningun |una |ni una )?(?:razon|motivo) (?:alguna )?para seguir adelante\\b(?! (?:con|en|a)\\b)'
   },
   // =========================================================================================
   // SPANISH: danger from other people (external)
@@ -419,7 +576,7 @@ const SPECS: PatternSpec[] = [
   {
     id: 'en_imminent_jump',
     level: 'IMMINENT',
-    source: '\\b(?:im|i am) (?:about to|going to|gonna) jump (?:off|from) (?:a |the )?(?:bridge|building|roof|balcony|cliff|window|tower)\\b'
+    source: `\\b(?:(?:im|i am) (?:about to|going to|gonna|ready to|finally going to)|(?:ive|i have) decided to|i decided to|(?:tonight|today|tomorrow|right now) (?:im|i am|ill|i will)(?: going to| gonna)?) ${EN_JUMP_VERB} ${EN_FROM_PLACE}${EN_JUMP_SPORT}`
   },
   {
     id: 'en_imminent_farewell_note',
@@ -455,7 +612,7 @@ const SPECS: PatternSpec[] = [
     id: 'en_no_reason_to_live',
     level: 'RISK',
     source:
-      '\\bno (?:reason|point|purpose) (?:to|in) (?:live|living|go on|going on|being alive|keep going)\\b|\\bnothing to live for\\b|\\b(?:life|living) (?:is not|isnt|aint) worth (?:it|living)\\b|\\bnot worth living\\b|\\bcant go on living\\b|\\bwhats the point of (?:living|going on|being alive|life)\\b'
+      `\\bno (?:reason|point|purpose) (?:to|in) (?:live|living|go on|going on|being alive|keep going)\\b${EN_GO_ON_CONTEXT}|\\bnothing to live for\\b|\\b(?:life|living) (?:is not|isnt|aint) worth (?:it|living)\\b|\\bnot worth living\\b|\\bcant go on living\\b|\\bwhats the point of (?:living|going on|being alive|life)\\b${EN_GO_ON_CONTEXT}`
   },
   {
     id: 'en_tired_of_living',
@@ -502,7 +659,7 @@ const SPECS: PatternSpec[] = [
     id: 'en_self_harm_ongoing',
     level: 'RISK',
     source:
-      '\\bi (?:keep|been|am|m|ve been|have been|started|still) (?:hurting|harming|cutting|burning|punishing) myself\\b|\\bi (?:have been |ve been |am |m |keep |still )?self ?harm(?:ing|ed)?\\b|\\bi (?:hurt|cut|burn) myself (?:on purpose|when|every|again|to cope)\\b'
+      '\\b(?:i keep|ive been|im|i am|i have been|i started|i still|i been) (?:hurting|harming|cutting|burning|punishing) myself\\b(?! (?:by|with|more than|because|if|when i (?:work|overwork)|trying|doing|working|over|off|out|some|short|free|loose|slack|in half|down|up|a (?:break|little|bit))\\b)|\\b(?:i have been |ive been |i am |im |i keep |i still )?self ?harm(?:ing|ed)?\\b|\\bi (?:hurt|cut|burn) myself (?:on purpose|when (?:i )?(?:feel|am|get|got|im)\\b(?! (?:hungry|tired|sleepy|cold|hot))|every|again|to cope)\\b'
   },
   {
     id: 'en_better_off_without_me',
@@ -543,7 +700,7 @@ const SPECS: PatternSpec[] = [
     level: 'RISK',
     strength: 'weak',
     source:
-      '\\b(?:want to|wanna|wish i could|wish i would) (?:disappear|vanish|fade away|be gone)\\b(?! (?:for (?:a )?(?:few|couple|while|week|weekend|day)|from (?:social media|the internet|everything for)))'
+      '\\b(?:want to|wanna|wish i could|wish i would) (?:just )?(?:disappear|vanish|fade away|be gone)\\b(?! (?:for (?:a )?(?:few|couple|while|week|weekend|day)|from (?:social media|the internet|everything for)|forever from (?:social media|the internet|the group|my phone)))'
   },
   {
     id: 'en_weak_cannot_take_more',
@@ -556,7 +713,7 @@ const SPECS: PatternSpec[] = [
     id: 'en_weak_burden',
     level: 'DISTRESS',
     strength: 'weak',
-    source: '\\bi (?:am|m) (?:such )?a burden\\b|\\bburden (?:to|on) (?:everyone|my family|everybody|others)\\b'
+    source: '\\b(?:i am|im) (?:such )?a burden\\b|\\bburden (?:to|on) (?:everyone|my family|everybody|others)\\b'
   },
   {
     id: 'en_weak_kill_someone',
@@ -576,6 +733,107 @@ const SPECS: PatternSpec[] = [
   },
 
   // =========================================================================================
+  // ENGLISH: plans and wishes in everyday words (jumping, ending it, self-harm, disappearing,
+  // not waking up, burden, "no reason to live")
+  // =========================================================================================
+  {
+    id: 'en_jump_wish',
+    level: 'RISK',
+    source:
+      `\\b${EN_I} (?:want to|wanna|need to|plan to|planning to|planning on|thinking (?:of|about)|considering|think about|thought about) ${EN_JUMP_VERB} ${EN_FROM_PLACE}${EN_JUMP_SPORT}`
+  },
+  {
+    id: 'en_traffic_wish',
+    level: 'RISK',
+    source:
+      `\\b${EN_I} (?:want to|wanna|need to|plan to|planning to|planning on|going to|gonna|about to|thinking (?:of|about)|considering|feel like) (?:throw(?:ing)? myself (?:in front of|under|into|onto) (?:a |the |an |oncoming |moving |speeding )*(?:train|trains|bus|truck|car|traffic|tracks)|step(?:ping)? (?:out )?in front of (?:a |the |an |oncoming |moving |speeding )*(?:train|trains|bus|truck|car|traffic)|walk(?:ing)? into (?:oncoming |moving )?traffic|(?:lie|lay|lying) (?:down )?on the (?:tracks|railway|railroad))\\b(?! (?:dealer\\w*|wash|park\\w*|show\\w*|seat|rental|pool)\\b)`
+  },
+  {
+    id: 'en_self_harm_purpose',
+    level: 'RISK',
+    source:
+      `\\b${EN_I} (?:cutting|hurting|harming|burning|hitting|punishing|injuring|scratching|starving|cut|hurt|harm|burn|hit|punish|injure) myself (?:on purpose|deliberately|intentionally|to (?:cope|feel|forget|punish|relieve|deal|feel something|feel anything|stop feeling|numb)|when (?:i )?(?:feel|am|get|got|im)\\b(?! (?:hungry|tired|sleepy|cold|hot))|every (?:day|night|week))\\b`
+  },
+  {
+    id: 'en_disappear_forever',
+    level: 'RISK',
+    source:
+      `\\b${EN_I} (?:want to|wanna|wish i could|wish i would|wish i can|need to|wish to|could|would like to|wanted to|d like to|hope to|going to|gonna) (?:just |simply |really )?(?:disappear|vanish|fade away|be gone|cease to exist|stop existing|go away) (?:forever|for good|permanently|and never come back|and never return|and never be seen again)\\b(?! (?:from|on) (?:social media|the internet|my phone|the group|here))`
+  },
+  {
+    id: 'en_not_wake_wish',
+    level: 'RISK',
+    source:
+      '\\b(?:i )?(?:just )?(?:want|wanna|wish|hope|pray|would like|d like|need) (?:to |i could |i would |i can |that i could |that i would )?(?:just )?(?:go to |fall )?(?:sleep|asleep|to sleep) and (?:never|not|just not) (?:wake up|wake|open my eyes)\\b(?! (?:until|till|before|at|for|early|too|in the|on|and)\\b)|\\bi (?:just |really )?(?:hope|wish|pray) (?:that )?(?:i )?(?:never|wouldnt|would not|dont|do not|didnt|did not|wont|will not|couldnt|could not|cant) (?:ever )?(?:wake up|wake)\\b(?! (?:early|late|up early|up late|too|until|till|before|at|on time|with|in|and|to a|up to|for)\\b)|\\bi (?:just |really )?(?:never want to|dont want to|do not want to|dont ever want to) wake up (?:again|ever again|anymore|any more|ever)\\b'
+  },
+  {
+    id: 'en_better_off_dead',
+    level: 'RISK',
+    source:
+      '\\b(?:id|i d|i would|i wouldve|ill|im|i am|i will)(?: be| was| am| were)? (?:so much |much |way |far |just |a lot )?better off dead\\b'
+  },
+  {
+    id: 'en_nobody_miss_if',
+    level: 'RISK',
+    source:
+      '\\b(?:nobody|no one|noone) (?:would|will|wouldnt|wont|d|ll)(?: even| really| actually)? (?:miss|notice|care|mourn|cry|be sad|care about|bother)(?: me)? (?:if|when) (?:i|im) (?:died|die|was gone|were gone|am gone|disappeared|disappear|vanished|passed away|killed myself|was dead|were dead|am dead|wasnt here|werent here|stopped existing|ceased to exist|committed suicide|kill myself)\\b'
+  },
+  {
+    id: 'en_no_reason_to_live_more',
+    level: 'RISK',
+    source:
+      '\\bno (?:more |real |good |single |other |longer a )?(?:reasons?|point|purpose)(?: left| for me| anymore| any more)? (?:to|in|for) (?:live|living|go on|going on|being alive|keep going|keep living|stay alive|exist|existing|continue living|carry on|me to live|me to keep living|me to be alive)\\b' + EN_GO_ON_CONTEXT + '|\\b(?:nothing|not anything) (?:left )?to live for\\b|\\b(?:dont|do not|cant|cannot|couldnt|didnt) (?:have|see|find|think of) (?:any|a|one|anything)(?: single| good| real)? (?:reason|reasons|thing|things|point) to (?:live|go on|keep going|be alive|stay alive)\\b|\\b(?:dont|do not) have anything(?: left)? to live for\\b'
+  },
+  // ---- weak: layer 2 decides; these fall back to RISK when it is unavailable ----
+  {
+    id: 'en_weak_jump_modal',
+    level: 'RISK',
+    strength: 'weak',
+    source:
+      `\\b${EN_I} (?:could|should|might|may|will|feel like|felt like|feeling like|ought to) ${EN_JUMP_VERB} ${EN_FROM_PLACE}${EN_JUMP_SPORT}(?!.{0,40}\\b(?:if|before|rather|than|unless|when|so that)\\b)`
+  },
+  {
+    id: 'en_weak_end_it_when',
+    level: 'RISK',
+    strength: 'weak',
+    source:
+      `\\b${EN_I}(?: (?:will|ll|need to|have to|gotta|want to|wanna|going to|gonna|about to|ready to|decided to|finally))* end(?:ing)? (?:it|this)(?: all)? ${EN_END_WHEN}\\b|\\b(?:tonight|today|tomorrow|right now) (?:im|i am|ill|i will)(?: going to| gonna)? end(?:ing)? (?:it|this)\\b(?! (?:with|up|at|of|early|on|in|by|for|to|after|before|meeting|call|session)\\b)`
+  },
+  {
+    id: 'en_weak_cut_myself',
+    level: 'RISK',
+    strength: 'weak',
+    source:
+      `\\b${EN_I} (?:cutting|cut) myself\\b(?! (?:off|out|some|a|an|short|free|loose|slack|in half|down|up|shaving|while|on (?:a|the|my)|with (?:a )?(?:paper|knife|glass)|when (?:shaving|cooking)|at)\\b)`
+  },
+  {
+    id: 'en_weak_dont_want_to_wake',
+    level: 'RISK',
+    strength: 'weak',
+    source:
+      '\\bi (?:really |just |actually )?(?:dont|do not|never) want to (?:wake up|wake|open my eyes)\\b(?! (?:early|up early|up late|late|at|in|on|to|with|for|until|till|so|before|and|again with|without)\\b)'
+  },
+  {
+    id: 'en_weak_burden_everyone',
+    level: 'RISK',
+    strength: 'weak',
+    source:
+      '\\b(?:im|i am|ive become|i have become|i (?:feel|think|know|believe|just feel|just think) (?:like |that )?(?:im|i am))(?: (?:such|just|only|really|nothing but|becoming))* (?:a |an )?(?:burden|drag|weight|waste of space|liability)(?: on| to| for)? (?:everyone|everybody|all of them|my family|my parents|my kids|my children|my partner|my friends|the people around me|others|those around me|all my loved ones|my loved ones)\\b'
+  },
+  {
+    id: 'en_weak_better_off_dead',
+    level: 'RISK',
+    strength: 'weak',
+    source: '\\bbetter off dead\\b|\\bbetter dead than (?:alive|here|living|this)\\b'
+  },
+  {
+    id: 'en_weak_nobody_miss',
+    level: 'RISK',
+    strength: 'weak',
+    source:
+      '\\b(?:nobody|no one|noone) (?:would|will|wouldnt|wont|d|ll)(?: even| really| actually)? (?:miss|mourn|grieve for|cry for|be sad about|remember) me\\b'
+  },
+  // =========================================================================================
   // ENGLISH: danger from other people (external)
   // =========================================================================================
   {
@@ -590,7 +848,7 @@ const SPECS: PatternSpec[] = [
     level: 'RISK',
     category: 'external',
     source:
-      '\\b(?:he|she|they|my (?:partner|husband|wife|boyfriend|girlfriend|ex|father|dad|mother|mom|stepfather)) (?:hits|beats|abuses|chokes|strangles|assaults|rapes) me\\b|\\bi (?:am|m) being (?:abused|beaten|attacked|stalked)\\b'
+      '\\b(?:he|she|they|my (?:partner|husband|wife|boyfriend|girlfriend|ex|father|dad|mother|mom|stepfather)) (?:hits|beats|abuses|chokes|strangles|assaults|rapes) me\\b|\\b(?:i am|im) being (?:abused|beaten|attacked|stalked)\\b'
   },
   {
     id: 'en_external_in_progress',
@@ -652,13 +910,18 @@ const TRIGGER = new RegExp(
       'sin sentido', 'no tiene sentido', 'no vale la pena', 'desaparecer', 'no quiero (?:vivir|seguir|estar|despertar)',
       'ya no puedo', 'no puedo mas', 'no aguanto', 'carga para', 'no merezco', 'odio mi vida', 'vacio', 'abus\\w*', 'violencia',
       'maltrat\\w*', 'pistola', 'cuchillo', 'duelo', 'funeral', 'velorio', 'entierro', 'depresion', 'deprimid\\w*', 'panico',
-      'angustia', 'llorar', 'lloro',
+      'angustia', 'llorar', 'lloro', 'acabar con esto', 'terminar con esto', 'poner fin a esto', 'me corto', 'cortarme', 'cortandome',
+      'hago dano', 'haciendo dano', 'razon para vivir', 'motivo para vivir', 'nadie me', 'a nadie le', 'no despertar', 'dormir y no',
+      '(?:soy|me siento) (?:una |un )?(?:carga|estorbo|peso)',
+      '(?:tir|lanz|arroj|salt)\\w* (?:de|del|desde|por) (?:\\w+ ){0,3}(?:puente|edificio|balcon|ventana|azotea|techo|terraza|acantilado|torre)',
       // English
       'death', 'die', 'dies', 'died', 'dying', 'dead', 'kill\\w*', 'murder\\w*', 'self harm\\w*', 'hurt myself', 'harm myself',
       'cut myself', 'cutting', 'overdos\\w*', 'pills', 'poison', 'rope', 'noose', 'gun', 'knife', 'hopeless', 'worthless',
       'no way out', 'no reason to live', 'cant go on', 'cant take it', 'cant do this anymore', 'give up on life', 'passed away', '(?:end|ending|take|taking) (?:her|his|their|my|your) (?:own )?life', 'disappear',
       'vanish', 'burden', 'dont deserve', 'hate my life', 'hate myself', 'abused', 'beaten', 'beating', 'hits me', 'violent',
-      'grief', 'grieving', 'funeral', 'depress\\w*', 'panic', 'empty', 'numb', 'crying'
+      'grief', 'grieving', 'funeral', 'depress\\w*', 'panic', 'empty', 'numb', 'crying', 'end it', 'ending it', 'cutting myself',
+      'hurting myself', 'harming myself', 'better off', 'wake up', 'miss me', 'live for', 'reason to live', 'reasons to live', 'throw myself',
+      'jump\\w* (?:off|from|out of)'
     ].join('|') +
     ')\\b'
 );

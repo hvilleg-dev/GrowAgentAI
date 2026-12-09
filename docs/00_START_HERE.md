@@ -1,156 +1,105 @@
 # GrowAgentAI Documentation - Start Here
 
-Welcome to GrowAgentAI documentation. Start with the guide that matches your goal:
+GrowAgentAI is a coaching web application. A React web app talks to an Express API (TypeScript, TypeORM)
+that stores users, coaching sessions, goals and messages in PostgreSQL, retrieves coaching knowledge from
+pgvector, and gets the coach's replies from an AI provider (OpenAI; Anthropic is optional).
 
-## 🚀 Getting Started
+Start with the guide that matches your goal.
 
-### I want to...
+## I want to...
 
-| Goal | Guide | Time |
-|------|-------|------|
-| **Run it locally NOW** | [Quickstart (60s)](02_QUICK_START.md) | 1 min |
-| **Install step-by-step** | [Installation](01_INSTALLATION.md) | 10 min |
-| **Understand how it works** | [Architecture](03_ARCHITECTURE.md) | 15 min |
-| **Build an integration** | [API Reference](04_API_REFERENCE.md) | 20 min |
-| **Customize the UI** | [Frontend Guide](05_FRONTEND.md) | 30 min |
-| **Query the database** | [Database Schema](06_DATABASE.md) | 15 min |
-| **Write tests** | [Testing Guide](07_TESTING.md) | 20 min |
-| **Deploy to production** | [Deployment](08_DEPLOYMENT.md) | 45 min |
-| **Secure my instance** | [Security](09_SECURITY.md) | 30 min |
-| **Meet compliance** | [Compliance](10_COMPLIANCE.md) | 60 min |
-| **Solve a problem** | [Troubleshooting](12_TROUBLESHOOTING.md) | varies |
-| **Learn about features** | [FAQ](11_FAQ.md) | 10 min |
-| **See what's planned** | [Roadmap](13_ROADMAP.md) | 5 min |
+| Goal | Guide |
+|------|-------|
+| **Run it locally** | [Quick Start](02_QUICK_START.md), then [Installation](01_INSTALLATION.md) for the details |
+| **Understand how it works** | [Architecture](03_ARCHITECTURE.md) |
+| **Build against the API** | [API Reference](04_API_REFERENCE.md) |
+| **Work on the web app** | [Frontend Guide](05_FRONTEND.md) |
+| **Understand the database and migrations** | [Database](06_DATABASE.md) |
+| **Run or write tests** | [Testing Guide](07_TESTING.md) |
+| **See how production is deployed** | [Deployment](08_DEPLOYMENT.md) and [`deploy/README.md`](../deploy/README.md) |
+| **Read the security notes** | [Security](09_SECURITY.md) (the policy is [SECURITY.md](../SECURITY.md)) |
+| **See the compliance status** | [Compliance](10_COMPLIANCE.md) |
+| **Solve a problem** | [Troubleshooting](12_TROUBLESHOOTING.md) |
+| **Find quick answers** | [FAQ](11_FAQ.md) |
+| **See the direction of the project** | [Roadmap](13_ROADMAP.md) |
 
-## 📚 Full Documentation Index
+## Local development at a glance
 
-### Setup & Installation
-1. **[INSTALLATION.md](01_INSTALLATION.md)** - Complete setup guide
-   - Docker setup
-   - Manual installation
-   - Database configuration
-   - Environment variables
+| Part | Folder | Command (from that folder) | Address |
+|------|--------|----------------------------|---------|
+| Backend API | `backend/` | `npm run dev` | http://localhost:3000 (`/health` answers when it is up) |
+| Web app | `frontend/packages/web/` | `npm run dev` | http://localhost:5173 |
 
-2. **[QUICK_START.md](02_QUICK_START.md)** - 60-second quick start
-   - Prerequisites
-   - Three commands to start
-   - First login
+You need PostgreSQL with the pgvector extension (a local instance or a free Neon database) and an OpenAI API
+key. There is no demo account: create your own user with the registration form.
 
-### Architecture & Design
-3. **[ARCHITECTURE.md](03_ARCHITECTURE.md)** - System design
-   - Component overview
-   - Data flow diagram
-   - Technology choices
-   - Scalability strategy
+## Full documentation index
 
-### Development Guides
-4. **[API_REFERENCE.md](04_API_REFERENCE.md)** - Backend API
-   - Endpoints
-   - Authentication
-   - Webhooks
-   - Rate limits
-
-5. **[FRONTEND.md](05_FRONTEND.md)** - Frontend development
-   - Component structure
-   - Design system
-   - Styling approach
-   - State management
-
-6. **[DATABASE.md](06_DATABASE.md)** - Database schema
-   - Prisma models
+### Setup
+1. **[Installation](01_INSTALLATION.md)** - local setup step by step
+   - Database (local PostgreSQL with pgvector, or Neon)
+   - Environment variables (`backend/.env`)
+   - Running the backend and the web app
    - Migrations
-   - Relationships
-   - Query examples
+2. **[Quick Start](02_QUICK_START.md)** - the shortest path to a running local copy
 
-7. **[TESTING.md](07_TESTING.md)** - Testing guide
-   - Unit tests
-   - Integration tests
-   - E2E tests
-   - Coverage targets
+### Architecture and design
+3. **[Architecture](03_ARCHITECTURE.md)** - components and data flow
 
-### Operations & Deployment
-8. **[DEPLOYMENT.md](08_DEPLOYMENT.md)** - Production deployment
-   - AWS deployment
-   - Azure deployment
-   - GCP deployment
-   - Self-hosted VPS
+### Development guides
+4. **[API Reference](04_API_REFERENCE.md)** - backend endpoints
+5. **[Frontend Guide](05_FRONTEND.md)** - structure of the web app
+6. **[Database](06_DATABASE.md)** - TypeORM entities and migrations
+7. **[Testing Guide](07_TESTING.md)** - backend unit and integration tests (Jest), frontend tests (Vitest), end-to-end tests (Playwright), CI
 
-### Security & Compliance
-9. **[SECURITY.md](09_SECURITY.md)** - Security hardening
-   - SSL/TLS setup
-   - API key management
-   - Database encryption
-   - Best practices
+### Operations
+8. **[Deployment](08_DEPLOYMENT.md)** - configuration for production and a pointer to the real deployment runbook in [`deploy/`](../deploy/README.md)
 
-10. **[COMPLIANCE.md](10_COMPLIANCE.md)** - Legal & compliance
-    - GDPR checklist
-    - CCPA compliance
-    - Data retention
-    - Privacy by design
+### Security and compliance
+9. **[Security](09_SECURITY.md)** - security notes
+10. **[Compliance](10_COMPLIANCE.md)** - what is and is not in place
 
-### Support & Reference
-11. **[FAQ.md](11_FAQ.md)** - Frequently asked questions
-    - Common questions
-    - Quick answers
-    - Links to full docs
+### Support and reference
+11. **[FAQ](11_FAQ.md)** - frequently asked questions
+12. **[Troubleshooting](12_TROUBLESHOOTING.md)** - common problems and the commands that fix them
+13. **[Roadmap](13_ROADMAP.md)** - direction of the project
 
-12. **[TROUBLESHOOTING.md](12_TROUBLESHOOTING.md)** - Problem solving
-    - Common issues
-    - Debugging steps
-    - Getting help
+### Method and specifications
+- [Five-step coaching method](COACHING_METHOD_5_STEPS.md) - the user-facing coaching flow
+- [Progress engine specification](PROGRESS_ENGINE_SPEC.md) - milestones, commitments and measurable progress
+- [README en espanol](README_es.md) - Spanish overview of the project
 
-13. **[ROADMAP.md](13_ROADMAP.md)** - Future vision
-    - Q1 2026 features
-    - Community feedback
-    - How to contribute
+## Quick links
 
-## 🎯 Quick Links
-
-### For Contributors
+### For contributors
 - [Contributing Guide](../CONTRIBUTING.md)
 - [Code of Conduct](../CODE_OF_CONDUCT.md)
-- [GitHub Issues](https://github.com/[usuario]/growagentai/issues)
-- [GitHub Discussions](https://github.com/[usuario]/growagentai/discussions)
+- [GitHub Issues](https://github.com/hvilleg-dev/GrowAgentAI/issues)
 
-### For Security
-- [Security Policy](../SECURITY.md)
-- [Report Vulnerability](../SECURITY.md#reporting-vulnerabilities)
-- [Security Guide](09_SECURITY.md)
+### For security
+- [Security Policy](../SECURITY.md) (do not report vulnerabilities in public issues)
+- [Security notes](09_SECURITY.md)
 
-### For Knowledge
-- [Base de Conocimientos](../base_conocimientos/) - 20 coaching frameworks (ES/EN)
-- [Backend Spec](../backend/SPECIFICATIONS.md)
-- [Frontend Spec](../frontend/SPECIFICATIONS.md)
+### Configuration and code
+- [Backend environment template](../backend/.env.example)
+- [Web app environment template](../frontend/packages/web/.env.example)
+- [Runtime system prompts](../backend/base_conocimientos/) - the prompt templates the backend loads at runtime
+- [Deployment files](../deploy/README.md) - systemd unit, Caddy block, deploy script
 
-### For Deployment
-- [Docker Setup](01_INSTALLATION.md#docker-setup)
-- [Kubernetes Ready](08_DEPLOYMENT.md#kubernetes)
-- [Environment Variables](.env.example)
+## Getting help
 
-## 🆘 Getting Help
+1. **Search** [Troubleshooting](12_TROUBLESHOOTING.md) and the [FAQ](11_FAQ.md).
+2. **Report a bug or ask a question** in [GitHub Issues](https://github.com/hvilleg-dev/GrowAgentAI/issues).
+3. **Security problems:** follow [SECURITY.md](../SECURITY.md) instead of opening a public issue.
 
-1. **Search:** [Troubleshooting](12_TROUBLESHOOTING.md) for your issue
-2. **Ask:** [GitHub Discussions](https://github.com/[usuario]/growagentai/discussions)
-3. **Chat:** [Discord Community](https://discord.gg/growagentai)
-4. **Report:** [GitHub Issues](https://github.com/[usuario]/growagentai/issues)
-5. **Urgent:** Email support@growagentai.com
+## Reading tips
 
-## 📖 Reading Tips
-
-- **New to GrowAgentAI?** Start with [ARCHITECTURE.md](03_ARCHITECTURE.md)
-- **Want to deploy?** Go to [DEPLOYMENT.md](08_DEPLOYMENT.md)
-- **Stuck?** Check [TROUBLESHOOTING.md](12_TROUBLESHOOTING.md)
-- **Contributing?** Read [CONTRIBUTING.md](../CONTRIBUTING.md)
-- **Security focused?** See [SECURITY.md](09_SECURITY.md)
-
-## 🗺️ Navigation
-
-All docs link to each other. Use these patterns:
-- Cross-doc links: `[topic](filename.md)`
-- Same-folder links: `[topic](05_FRONTEND.md)`
-- Parent folder links: `[topic](../CONTRIBUTING.md)`
-- External: `[topic](https://example.com)`
+- **New to GrowAgentAI?** Start with [Architecture](03_ARCHITECTURE.md).
+- **Want to run it?** Go to [Installation](01_INSTALLATION.md).
+- **Want to know how production runs?** Read [`deploy/README.md`](../deploy/README.md).
+- **Stuck?** Check [Troubleshooting](12_TROUBLESHOOTING.md).
+- **Contributing?** Read [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ---
 
-**Ready?** → [Install GrowAgentAI](01_INSTALLATION.md) or [Quick Start](02_QUICK_START.md)
+**Ready?** [Install GrowAgentAI](01_INSTALLATION.md) or follow the [Quick Start](02_QUICK_START.md).

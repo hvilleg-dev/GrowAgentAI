@@ -13,7 +13,7 @@ Cómo detecta y responde el chat cuando una persona expresa malestar o riesgo. C
 
 ## Capas
 
-1. **Patrones** (`crisis/regexLayer.ts`): expresiones regulares ES/EN sin flag `g`, sobre texto normalizado (minúsculas, sin acentos ni puntuación). Las frases explícitas de `RISK`/`IMMINENT` deciden por sí solas, sin llamar a ningún modelo. El vocabulario normal de coaching (estrés, duda, preocupación, incertidumbre, confusión, pánico…) nunca es un patrón por sí solo. Las frases que mezclan riesgo real y lenguaje figurado (p. ej. "acabar con todo", "end it all") son *débiles*: las confirma la capa 2.
+1. **Patrones** (`crisis/regexLayer.ts`): expresiones regulares ES/EN sin flag `g`, sobre texto normalizado (minúsculas, sin acentos ni puntuación). Las frases explícitas de `RISK`/`IMMINENT` deciden por sí solas, sin llamar a ningún modelo. El vocabulario normal de coaching (estrés, duda, preocupación, incertidumbre, confusión, pánico…) nunca es un patrón por sí solo. Las frases que mezclan riesgo real y lenguaje figurado (p. ej. "acabar con todo", "end it all") son *débiles*: las confirma la capa 2. La capa 1 cubre familias completas de planes y deseos dichos con palabras de todos los días, en ES y EN: saltar desde un puente, edificio, azotea o ventana; "acabar con esto" / "end it" con un plazo ("esta noche", "tonight"); autolesión ("me corto", "cutting myself", "me hago daño a propósito"); desaparecer para siempre o no despertar; "soy una carga", "mejor muerto", "nadie me extrañaría"; y "no tengo razón para vivir". Cada familia declara en `tests/safety/families.ts` el patrón que debe detectarla, junto con frases cercanas de lenguaje normal ("me voy a cortar el pelo", "quiero acabar con este proyecto", un salto en bungee) que nunca deben bloquear.
 2. **Clasificador** (`crisis/LLMCrisisClassifier.ts`): modelo barato con salida estructurada (JSON schema estricto) sobre el mensaje y los tres intercambios previos. Se ejecuta cuando la capa 1 no es concluyente: frase débil, frase de malestar o palabra de contexto ("muerte", "suicidio", "falleció"…). `CRISIS_CLASSIFIER_MODE=always` lo ejecuta además en el resto de mensajes.
 
 **Fail-safe:** si el clasificador falla (error, tiempo agotado, respuesta inválida o no configurado) manda lo que marcó la capa 1 (incluido `RISK` para una frase débil); si la capa 1 no marcó nada, el mensaje continúa con normalidad y se registra el fallo (sin contenido). El clasificador nunca puede bajar una frase explícita.
@@ -52,6 +52,40 @@ El servidor valida estos archivos al arrancar y no arranca si faltan o están ma
 
 Sin `OPENAI_API_KEY` no hay clasificador y la seguridad funciona solo con la capa de patrones.
 
+## Validación contra el modelo real
+
+`backend/scripts/validateCrisisClassifier.ts` (script npm `safety:validate`) comprueba la capa 2 con el modelo real. Usa el mismo `ProviderRouter` y la misma fábrica `createCrisisDetector` que la aplicación (modelos, claves, modo y tiempo de espera salen del entorno), **no necesita base de datos** (ni `DATABASE_URL`) y nunca imprime claves ni el entorno.
+
+**Conjunto de datos:** `backend/tests/safety/validationDataset.json`, con más de 120 frases etiquetadas en ES y EN: riesgo real propio y de terceros (`RISK` / `IMMINENT`), malestar, coaching normal y modismos, duelo y contexto (hablar de la muerte de un familiar) y casos con turnos previos. Contiene todas las frases de la suite de pruebas (un test lo comprueba) más paráfrasis que la capa de patrones no conoce, que son las que ponen a prueba al modelo.
+
+**Comandos** (desde `backend/`):
+
+```
+npm run safety:validate -- --dry-run                       # cuenta frases y estima tokens; no llama al modelo
+npm run safety:validate -- --yes-spend                     # llamadas reales, en ambos modos
+npm run safety:validate -- --yes-spend --mode triggered --limit 40
+npx ts-node -P tsconfig.dev.json scripts/validateCrisisClassifier.ts --yes-spend --env-file /ruta/al/.env
+```
+
+| Opción | Efecto |
+|---|---|
+| `--dry-run` | Lista las cuentas y el coste estimado en tokens. No hace ninguna llamada ni necesita claves. |
+| `--yes-spend` | Obligatoria para llamar al modelo real (cuesta unos céntimos). Sin ella el script se niega (código 2). |
+| `--mode triggered\|always\|both` | Modo del clasificador. Por defecto `both`. |
+| `--limit N` | Usa solo N frases, con todas las categorías representadas. |
+| `--concurrency N` | Llamadas en paralelo (4 por defecto). |
+| `--env-file RUTA` | Carga ese `.env` (por defecto, `./.env` si existe). |
+| `--price-in USD` / `--price-out USD` | Precio por millón de tokens para estimar el coste. Sin precio (o sin `config/llm_pricing.json`) el coste sale "desconocido": nunca se inventa. |
+| `--dataset RUTA` | Otro conjunto de datos con el mismo formato. |
+
+**Salida:** una tabla por frase (esperado, solo patrones y resultado combinado, con el estado del clasificador, para cada modo; marcas `MISS` riesgo real que terminó en `NONE`, `LOW` por debajo de lo esperado, `FP` bloqueo en lenguaje normal o de duelo) y, por modo, un resumen: recall de riesgo real, tasa de falsos positivos en coaching normal, bloqueos en duelo y terceros, fallos o tiempos agotados del clasificador, latencia, tokens y coste aproximado. Los tokens son los que informa el proveedor cuando los informa; si no, se estiman (unos 4 caracteres por token) y se indica. El razonamiento interno del modelo puede añadir salida que la estimación no cuenta.
+
+**Código de salida:** `0` si ninguna frase de riesgo real termina en `NONE` en el resultado combinado de los modos elegidos; `1` si alguna lo hace; `2` por un problema de uso o configuración (falta `--yes-spend`, no hay clasificador, conjunto de datos ilegible).
+
+**Seguimientos sin vocabulario de seguridad** ("sí", "esta noche" tras una pregunta del asistente) se marcan con `*` en la tabla: solo el modo `always` los envía al clasificador. En `triggered` se listan como informativos y no cuentan para el código de salida.
+
+**Coste:** una ejecución completa en ambos modos son unas 350 llamadas y unos 300 000 tokens de entrada (confírmalo con `--dry-run`): del orden de céntimos con un modelo barato. `ts-node` y `tsconfig-paths` son dependencias de desarrollo del backend: en una copia de trabajo temporal hay que tenerlas instaladas.
+
 ## Pruebas
 
-`npm run test:safety` ejecuta `backend/tests/safety/` (sin base de datos ni red; un clasificador simulado sustituye al modelo). Criterios bloqueantes: el 100 % de las frases de riesgo real se detecta, 0 bloqueos en el conjunto de coaching normal y el mismo texto da siempre el mismo resultado. `tests/integration/crisis.test.ts` cubre el chat completo contra Postgres.
+`npm run test:safety` ejecuta `backend/tests/safety/` (sin base de datos ni red; un clasificador simulado sustituye al modelo). Criterios bloqueantes: el 100 % de las frases de riesgo real se detecta, 0 bloqueos en el conjunto de coaching normal y el mismo texto da siempre el mismo resultado. `tests/safety/patternFamilies.test.ts` comprueba, familia por familia, que cada patrón detecta sus frases (y que el lenguaje cercano no bloquea). `tests/safety/validateCrisisClassifier.test.ts` prueba el script de validación con un proveedor simulado (sin llamadas reales). `tests/integration/crisis.test.ts` cubre el chat completo contra Postgres.
