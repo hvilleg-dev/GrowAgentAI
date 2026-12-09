@@ -1,7 +1,6 @@
 import request from 'supertest';
 import type { Express } from 'express';
 import { AppDataSource } from '@/database/db';
-import { GoalController } from '@/controllers/GoalController';
 import {
   buildTestApp,
   closeTestApp,
@@ -83,7 +82,7 @@ describe('Ownership of sessions, chat and goals', () => {
     return body === undefined ? test : test.send(body);
   };
 
-  // One entry per route: 11 session routes, 2 chat routes, 5 goal routes (+ the ways to reach A through them).
+  // One entry per route: 11 session routes, 2 chat routes, 6 goal routes (+ the ways to reach A through them).
   const attacks: Attack[] = [
     ['POST   /api/sessions as A (body usuarioId)', () => asB('post', '/api/sessions', { usuarioId: A.id, objetivo: 'x' }), 403],
     ['POST   /api/sessions linking A\'s goal', () => asB('post', '/api/sessions', { usuarioId: B.id, goalId: GA }), 404],
@@ -106,8 +105,9 @@ describe('Ownership of sessions, chat and goals', () => {
     ['POST   /api/chat (no userId, A\'s session)', () => asB('post', '/api/chat', { sessionId: SA, message: 'hola' }), 404],
     ['GET    /api/chat/:sessionId', () => asB('get', `/api/chat/${SA}`), 404],
     ['POST   /api/goals as A (body usuarioId)', () => asB('post', '/api/goals', { usuarioId: A.id, description: 'd', goal: 'g', reality: 'r' }), 403],
-    ['GET    /api/goals/:usuarioId', () => asB('get', `/api/goals/${A.id}`), 403],
-    ['GET    /api/goals/:goalId (served as :usuarioId)', () => asB('get', `/api/goals/${GA}`), 403],
+    ['GET    /api/goals/usuario/:usuarioId', () => asB('get', `/api/goals/usuario/${A.id}`), 403],
+    ['GET    /api/goals/:goalId', () => asB('get', `/api/goals/${GA}`), 404],
+    ['GET    /api/goals/:usuarioId (old client shape)', () => asB('get', `/api/goals/${A.id}`), 404],
     ['PUT    /api/goals/:goalId', () => asB('put', `/api/goals/${GA}`, { goal: 'hackeada', status: 'completed' }), 404],
     ['DELETE /api/goals/:goalId', () => asB('delete', `/api/goals/${GA}`), 404]
   ];
@@ -261,25 +261,6 @@ describe('Ownership of sessions, chat and goals', () => {
     });
   });
 
-  describe('GoalController.getById (not reachable over HTTP until F1.2, because GET /:usuarioId shadows it)', () => {
-    const call = (userId: string, goalId: string) =>
-      new Promise<{ body?: any; error?: any }>(resolve => {
-        const res: any = { json: (body: unknown) => resolve({ body }), status: () => res };
-        new GoalController().getById({ params: { goalId }, userId } as any, res, (error?: any) => resolve({ error }));
-      });
-
-    it('returns the goal to its owner', async () => {
-      const result = await call(A.id, GA);
-      expect(result.body?.id).toBe(GA);
-    });
-
-    it('answers 404 to anyone else, without the goal', async () => {
-      const result = await call(B.id, GA);
-      expect(result.body).toBeUndefined();
-      expect(result.error?.statusCode).toBe(404);
-    });
-  });
-
   describe('every route requires a session token', () => {
     const routes: Array<[string, string]> = [
       ['post', '/api/sessions'],
@@ -296,6 +277,8 @@ describe('Ownership of sessions, chat and goals', () => {
       ['post', '/api/chat'],
       ['get', `/api/chat/${UNKNOWN}`],
       ['post', '/api/goals'],
+      ['get', '/api/goals'],
+      ['get', `/api/goals/usuario/${UNKNOWN}`],
       ['get', `/api/goals/${UNKNOWN}`],
       ['put', `/api/goals/${UNKNOWN}`],
       ['delete', `/api/goals/${UNKNOWN}`]

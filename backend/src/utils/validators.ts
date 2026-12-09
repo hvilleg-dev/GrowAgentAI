@@ -1,5 +1,6 @@
 import Joi from 'joi';
 import { ValidationError } from '@/errors/AppError';
+import { GOAL_STATUSES } from '@/database/entities/Goal';
 
 export const schemas = {
   createSession: Joi.object({
@@ -16,6 +17,17 @@ export const schemas = {
     userId: Joi.string().uuid().required(),
     message: Joi.string().min(1).max(5000).required()
   }),
+
+  // Fields the update route reads. Everything is optional; unknown keys are tolerated and ignored
+  // (the controller copies only these fields), so a client that sends the whole goal back keeps working.
+  updateGoal: Joi.object({
+    description: Joi.string().allow(''),
+    goal: Joi.string().allow(''),
+    reality: Joi.string().allow(''),
+    will: Joi.string().allow(''),
+    options: Joi.alternatives().try(Joi.array().items(Joi.string().allow('')), Joi.string().allow('')),
+    status: Joi.string().valid(...GOAL_STATUSES)
+  }).unknown(true),
 
   sendMessage: Joi.object({
     sesionId: Joi.string().uuid().required(),
