@@ -12,6 +12,9 @@ import { useNotification } from '@/hooks/useNotification'
 import CrisisIndicator from '@/components/CrisisIndicator'
 import MessageBubble from '@/components/MessageBubble'
 import ConfirmModal from '@/components/ConfirmModal'
+import ChatSendError from '@/components/chat/ChatSendError'
+import MessageLengthCounter from '@/components/chat/MessageLengthCounter'
+import { MAX_CHAT_MESSAGE_LENGTH } from '@/utils/chatLimits'
 import { useSessionAlerts } from '@/components/SessionAlerts'
 import { apiClient } from '@/services/apiClient'
 
@@ -724,11 +727,7 @@ export default function ChatPage() {
             </div>
           ) : (
             <>
-              {error && (
-                <div className="bg-red-50 text-red-700 text-sm p-2 rounded mb-2" role="alert">
-                  {t('chat.errorSending')}
-                </div>
-              )}
+              {error && <ChatSendError error={error} />}
               <div className="flex gap-2 items-end">
                 <textarea
                   ref={inputRef}
@@ -736,6 +735,7 @@ export default function ChatPage() {
                   value={inputText}
                   onChange={(e) => setInputText(e.target.value)}
                   onKeyDown={handleInputKeyDown}
+                  maxLength={MAX_CHAT_MESSAGE_LENGTH}
                   placeholder={profileIncomplete ? t('chat.completeProfile') : t('chat.typeMessage')}
                   disabled={!canWrite}
                   className="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-50 dark:bg-gray-700 dark:text-gray-100 resize-none max-h-32"
@@ -750,6 +750,7 @@ export default function ChatPage() {
                   {isChatLoading ? '...' : t('chat.send')}
                 </button>
               </div>
+              <MessageLengthCounter length={inputText.length} />
             </>
           )}
         </div>
