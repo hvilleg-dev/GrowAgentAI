@@ -9,6 +9,7 @@
     "start": "node start.js",
     "test": "jest --runInBand",
     "test:unit": "jest --selectProjects unit",
+    "test:safety": "jest --selectProjects safety",
     "test:integration": "jest --selectProjects integration --runInBand",
     "test:watch": "jest --watch --selectProjects unit",
     "test:coverage": "jest --runInBand --coverage",

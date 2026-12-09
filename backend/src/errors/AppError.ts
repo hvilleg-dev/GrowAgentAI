@@ -73,27 +73,6 @@ export class RateLimitError extends AppError {
   }
 }
 
-export class CrisisDetectedError extends AppError {
-  public readonly level: 'bajo' | 'medio' | 'alto' | 'critico';
-  public readonly indicator: string;
-
-  constructor(
-    level: 'bajo' | 'medio' | 'alto' | 'critico',
-    indicator: string,
-    message?: string
-  ) {
-    super(
-      message || `Crisis detectada: ${level}`,
-      403,
-      'CRISIS_DETECTED_ERROR'
-    );
-    Object.setPrototypeOf(this, CrisisDetectedError.prototype);
-    this.name = 'CrisisDetectedError';
-    this.level = level;
-    this.indicator = indicator;
-  }
-}
-
 export class ProviderError extends AppError {
   public readonly provider: string;
   public readonly retryable: boolean;

@@ -1,4 +1,12 @@
-import { ILLMProvider, RouterConfig, LLMResponse, ChatMessage } from '@/types/providers';
+import {
+  ILLMProvider,
+  RouterConfig,
+  LLMResponse,
+  ChatMessage,
+  ProviderConfig,
+  StructuredCompletion,
+  StructuredCompletionRequest
+} from '@/types/providers';
 import { ProviderError } from '@/errors/AppError';
 import { ClaudeProvider } from './providers/ClaudeProvider';
 import { OpenAIProvider } from './providers/OpenAIProvider';
@@ -6,6 +14,7 @@ import logger from '@/utils/logger';
 
 export class ProviderRouter {
   private providers: Map<string, ILLMProvider> = new Map();
+  private classifierProvider?: ILLMProvider;
   private config: RouterConfig;
   private costTracker: Map<string, number> = new Map();
 
@@ -17,32 +26,54 @@ export class ProviderRouter {
   private initializeProviders(): void {
     for (const providerConfig of this.config.providers) {
       const id = providerConfig.id || providerConfig.provider;
-      if (providerConfig.enabled === false || !providerConfig.apiKey || !providerConfig.model) {
-        logger.warn(`Provider ${id} skipped: disabled or missing apiKey/model`);
-        continue;
-      }
-      try {
-        if (providerConfig.provider === 'claude') {
-          const provider = new ClaudeProvider(
-            providerConfig.apiKey,
-            providerConfig.model
-          );
-          this.providers.set(id, provider);
-        } else if (providerConfig.provider === 'openai') {
-          const provider = new OpenAIProvider(
-            providerConfig.apiKey,
-            providerConfig.model,
-            {
-              reasoningEffort: providerConfig.reasoningEffort,
-              maxCompletionTokens: providerConfig.maxCompletionTokens
-            }
-          );
-          this.providers.set(id, provider);
-        }
-      } catch (error) {
-        logger.error(`Failed to initialize ${providerConfig.provider}:`, error);
+      const provider = this.createProvider(providerConfig);
+      if (provider) {
+        this.providers.set(id, provider);
       }
     }
+
+    if (this.config.classifier) {
+      this.classifierProvider = this.createProvider(this.config.classifier) ?? undefined;
+    }
+  }
+
+  /** Builds one provider from its config, or null (with a log line) when it is disabled or incomplete. */
+  private createProvider(providerConfig: ProviderConfig): ILLMProvider | null {
+    const id = providerConfig.id || providerConfig.provider;
+    if (providerConfig.enabled === false || !providerConfig.apiKey || !providerConfig.model) {
+      logger.warn(`Provider ${id} skipped: disabled or missing apiKey/model`);
+      return null;
+    }
+    try {
+      if (providerConfig.provider === 'claude') {
+        return new ClaudeProvider(providerConfig.apiKey, providerConfig.model);
+      }
+      if (providerConfig.provider === 'openai') {
+        return new OpenAIProvider(providerConfig.apiKey, providerConfig.model, {
+          reasoningEffort: providerConfig.reasoningEffort,
+          maxCompletionTokens: providerConfig.maxCompletionTokens
+        });
+      }
+    } catch (error) {
+      logger.error(`Failed to initialize ${providerConfig.provider}:`, error);
+    }
+    return null;
+  }
+
+  /** True when a model for structured classification (e.g. the safety classifier) is configured. */
+  hasClassifier(): boolean {
+    return typeof this.classifierProvider?.getStructuredCompletion === 'function';
+  }
+
+  /**
+   * Schema-constrained call on the classifier model. Not part of the chat fallback chain: when it
+   * fails the caller decides what to do (the safety layer falls back to its pattern layer).
+   */
+  async classify(request: StructuredCompletionRequest): Promise<StructuredCompletion> {
+    if (!this.classifierProvider?.getStructuredCompletion) {
+      throw new ProviderError('classifier', 'No classifier model is configured', 503);
+    }
+    return this.classifierProvider.getStructuredCompletion(request);
   }
 
   async route(

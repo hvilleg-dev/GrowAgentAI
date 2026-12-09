@@ -1,5 +1,5 @@
 import OpenAI from 'openai';
-import { ILLMProvider, ChatMessage } from '@/types/providers';
+import { ILLMProvider, ChatMessage, StructuredCompletion, StructuredCompletionRequest } from '@/types/providers';
 import { ProviderError } from '@/errors/AppError';
 import { LIMITES_COSTO } from '@/constants/coaching';
 
@@ -53,6 +53,42 @@ export class OpenAIProvider implements ILLMProvider {
       }
 
       return response.choices[0].message.content;
+    } catch (error) {
+      if (error instanceof OpenAI.APIError) {
+        const retryable = error.status === 429 || error.status === 500;
+        throw new ProviderError('openai', error.message, 502, retryable);
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Single-turn call whose answer is constrained to a JSON Schema (strict structured output).
+   * Used by classifiers; returns the raw JSON text for the caller to parse and validate.
+   */
+  async getStructuredCompletion(request: StructuredCompletionRequest): Promise<StructuredCompletion> {
+    try {
+      const response = await this.client.chat.completions.create({
+        model: this.model,
+        messages: [
+          { role: 'system', content: request.system },
+          { role: 'user', content: request.user }
+        ],
+        max_completion_tokens: this.maxCompletionTokens,
+        response_format: {
+          type: 'json_schema',
+          json_schema: { name: request.schemaName, strict: true, schema: request.schema }
+        },
+        ...(this.reasoningEffort
+          ? { reasoning_effort: this.reasoningEffort as OpenAI.ReasoningEffort }
+          : {})
+      });
+
+      const content = response.choices[0]?.message?.content;
+      if (!content) {
+        throw new Error('No content in structured response');
+      }
+      return { content, model: response.model || this.model };
     } catch (error) {
       if (error instanceof OpenAI.APIError) {
         const retryable = error.status === 429 || error.status === 500;
