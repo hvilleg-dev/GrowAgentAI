@@ -57,18 +57,43 @@ describe('JWT configuration', () => {
     process.env = { ...original };
   });
 
-  it('is permissive outside production', () => {
-    expect(() => assertAuthConfig({ NODE_ENV: 'development' } as NodeJS.ProcessEnv)).not.toThrow();
-    expect(() => assertAuthConfig({} as NodeJS.ProcessEnv)).not.toThrow();
+  const withEnv = (NODE_ENV?: string, JWT_SECRET?: string) => ({ NODE_ENV, JWT_SECRET }) as NodeJS.ProcessEnv;
+  const STRONG = 'x'.repeat(32);
+
+  it('allows the built-in development secret only for an explicit development or test environment', () => {
+    expect(() => assertAuthConfig(withEnv('development'))).not.toThrow();
+    expect(() => assertAuthConfig(withEnv('test'))).not.toThrow();
   });
 
   it('refuses to run in production without a strong secret', () => {
-    const prod = (JWT_SECRET?: string) => ({ NODE_ENV: 'production', JWT_SECRET }) as NodeJS.ProcessEnv;
-    expect(() => assertAuthConfig(prod(undefined))).toThrow(/JWT_SECRET/);
-    expect(() => assertAuthConfig(prod(''))).toThrow(/JWT_SECRET/);
-    expect(() => assertAuthConfig(prod('short'))).toThrow(/JWT_SECRET/);
-    expect(() => assertAuthConfig(prod('dev-secret-key-change-in-production'))).toThrow(/JWT_SECRET/);
-    expect(() => assertAuthConfig(prod('x'.repeat(32)))).not.toThrow();
+    expect(() => assertAuthConfig(withEnv('production', undefined))).toThrow(/JWT_SECRET/);
+    expect(() => assertAuthConfig(withEnv('production', ''))).toThrow(/JWT_SECRET/);
+    expect(() => assertAuthConfig(withEnv('production', 'short'))).toThrow(/JWT_SECRET/);
+    expect(() => assertAuthConfig(withEnv('production', 'dev-secret-key-change-in-production'))).toThrow(/JWT_SECRET/);
+    expect(() => assertAuthConfig(withEnv('production', STRONG))).not.toThrow();
+  });
+
+  it.each([undefined, '', 'prod', 'Production', 'staging', 'Development', ' development', 'testing'])(
+    'treats NODE_ENV=%p as production: a weak or missing secret is refused, a strong one is accepted',
+    nodeEnv => {
+      expect(() => assertAuthConfig(withEnv(nodeEnv, undefined))).toThrow(/JWT_SECRET/);
+      expect(() => assertAuthConfig(withEnv(nodeEnv, 'dev-secret-key-change-in-production'))).toThrow(/JWT_SECRET/);
+      expect(() => assertAuthConfig(withEnv(nodeEnv, 'short'))).toThrow(/JWT_SECRET/);
+      expect(() => assertAuthConfig(withEnv(nodeEnv, STRONG))).not.toThrow();
+    }
+  );
+
+  it('the startup error names the problem and the environment values that are allowed to skip the check', () => {
+    expect(() => assertAuthConfig(withEnv(undefined, undefined))).toThrow(/NODE_ENV is not set.*"development".*"test"/s);
+    expect(() => assertAuthConfig(withEnv('prod', undefined))).toThrow(/NODE_ENV is "prod"/);
+    expect(() => assertAuthConfig(withEnv('prod', undefined))).not.toThrow(/dev-secret-key/);
+  });
+
+  it('refuses to sign tokens when NODE_ENV is unset and no secret is configured', () => {
+    delete process.env.NODE_ENV;
+    delete process.env.JWT_SECRET;
+    expect(() => generateToken('u', 'u@test.local')).toThrow(/JWT_SECRET/);
+    expect(() => generateTwoFactorToken('u', 'u@test.local')).toThrow(/JWT_SECRET/);
   });
 
   it('refuses to sign tokens in production with the public fallback secret', () => {
@@ -87,8 +112,22 @@ describe('token purposes', () => {
 
   it('a 2FA token verifies as 2FA and is refused as a session', () => {
     const temp = generateTwoFactorToken('u1', 'u1@test.local');
-    expect(verifyTwoFactorToken(temp)).toEqual({ userId: 'u1', email: 'u1@test.local' });
+    expect(verifyTwoFactorToken(temp)).toMatchObject({ userId: 'u1', email: 'u1@test.local' });
     expect(() => verifyToken(temp)).toThrow();
+  });
+
+  it('a 2FA token carries a unique id and its expiry; a session token carries no id', () => {
+    const first = verifyTwoFactorToken(generateTwoFactorToken('u1', 'u1@test.local'));
+    const second = verifyTwoFactorToken(generateTwoFactorToken('u1', 'u1@test.local'));
+    expect(first.jti).toMatch(/^[0-9a-f-]{36}$/);
+    expect(second.jti).not.toBe(first.jti);
+    expect(first.exp).toBeGreaterThan(Math.floor(Date.now() / 1000));
+    expect(jwt.decode(generateToken('u1', 'u1@test.local'))).not.toHaveProperty('jti');
+  });
+
+  it('a signed 2FA token without a unique id is refused', () => {
+    const noId = jwt.sign({ userId: 'u1', email: 'u1@test.local', purpose: '2fa' }, process.env.JWT_SECRET || 'dev-secret-key-change-in-production', { expiresIn: '5m' });
+    expect(() => verifyTwoFactorToken(noId)).toThrow(/identifier/);
   });
 
   it('the 2FA token lives for minutes, not a day', () => {

@@ -11,8 +11,10 @@ import {
   generateTwoFactorToken,
   verifyTwoFactorToken,
   authMiddleware,
-  AuthRequest
+  AuthRequest,
+  TwoFactorTokenClaims
 } from '@/middleware/auth.middleware';
+import { consumeTwoFactorToken } from '@/utils/twoFactorTokenStore';
 import { createRateLimiter, clientIp } from '@/middleware/rateLimit';
 import { parseCountry } from '@/utils/validators';
 import { hashPassword, verifyPassword, burnPasswordCheck, MAX_PASSWORD_LENGTH } from '@/utils/password';
@@ -35,6 +37,19 @@ function ownUserId(req: Request, res: Response, claimed?: unknown): string | nul
 
 function isPasswordInput(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0 && value.length <= MAX_PASSWORD_LENGTH;
+}
+
+/** Request that has passed the second-factor token check (login step of /verify-2fa). */
+type TwoFactorRequest = AuthRequest & { twoFactorToken?: TwoFactorTokenClaims };
+
+/** True when `code` is the current TOTP code for the base32 `secret` (±2 time steps of tolerance). */
+function isValidTotp(secret: string, code: string): boolean {
+  return speakeasy.totp.verify({
+    secret,
+    encoding: 'base32',
+    token: code,
+    window: 2 // Allow 2 time windows (±30 seconds)
+  });
 }
 
 function bearerToken(req: Request): string | undefined {
@@ -80,6 +95,13 @@ export function createAuthRoutes(): Router {
     name: 'verify-2fa',
     windowMs: FIFTEEN_MINUTES,
     max: 10,
+    key: req => `${clientIp(req)}|${(req as AuthRequest).userId}`
+  });
+  // Disabling 2FA re-checks the password and a TOTP code, so wrong guesses are limited too.
+  const disableTwoFactorPerUser = createRateLimiter({
+    name: 'disable-2fa',
+    windowMs: FIFTEEN_MINUTES,
+    max: 5,
     key: req => `${clientIp(req)}|${(req as AuthRequest).userId}`
   });
 
@@ -418,15 +440,41 @@ export function createAuthRoutes(): Router {
     }
   });
 
-  // Disable 2FA (requires a session)
-  router.post('/disable-2fa', authMiddleware, async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  // Disable 2FA. Requires a session AND re-authentication: the current password and a valid
+  // current TOTP code from the authenticator app.
+  router.post('/disable-2fa', authMiddleware, disableTwoFactorPerUser, async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const userId = ownUserId(req, res, req.body?.userId);
+      const { userId: claimedUserId, currentPassword, code } = req.body ?? {};
+      const userId = ownUserId(req, res, claimedUserId);
       if (!userId) return;
+
+      if (!isPasswordInput(currentPassword) || typeof code !== 'string' || !code.trim()) {
+        res.status(400).json({
+          error: 'Missing required fields: currentPassword, code',
+          code: 'REAUTH_REQUIRED'
+        });
+        return;
+      }
 
       const usuario = await usuarioRepo.findOne({ where: { id: userId } });
       if (!usuario) {
         res.status(404).json({ error: 'User not found' });
+        return;
+      }
+
+      if (!usuario.twoFactorEnabled || !usuario.twoFactorSecret) {
+        res.status(400).json({ error: '2FA is not enabled', code: 'TWO_FACTOR_NOT_ENABLED' });
+        return;
+      }
+
+      const check = await verifyPassword(currentPassword.trim(), usuario.passwordHash);
+      if (!check.valid) {
+        res.status(401).json({ error: 'Current password is incorrect', code: 'INVALID_PASSWORD' });
+        return;
+      }
+
+      if (!isValidTotp(usuario.twoFactorSecret, code.trim())) {
+        res.status(401).json({ error: 'Invalid 2FA code', code: 'INVALID_2FA_CODE' });
         return;
       }
 
@@ -457,7 +505,9 @@ export function createAuthRoutes(): Router {
     }
 
     try {
-      (req as AuthRequest).userId = verifyTwoFactorToken(token).userId;
+      const claims = verifyTwoFactorToken(token);
+      (req as TwoFactorRequest).userId = claims.userId;
+      (req as TwoFactorRequest).twoFactorToken = claims;
       next();
     } catch (error) {
       if (error instanceof jwt.TokenExpiredError) {
@@ -492,14 +542,7 @@ export function createAuthRoutes(): Router {
         return;
       }
 
-      const isCodeValid = speakeasy.totp.verify({
-        secret: usuario.twoFactorSecret,
-        encoding: 'base32',
-        token: code,
-        window: 2 // Allow 2 time windows (±30 seconds)
-      });
-
-      if (!isCodeValid) {
+      if (!isValidTotp(usuario.twoFactorSecret, code)) {
         res.status(401).json({ error: 'Invalid 2FA code' });
         return;
       }
@@ -508,10 +551,22 @@ export function createAuthRoutes(): Router {
       if (setupMode === true || setupMode === 'true') {
         usuario.twoFactorEnabled = true;
         await usuarioRepo.save(usuario);
-      } else if (!usuario.twoFactorEnabled) {
+      } else {
         // During login, 2FA must already be enabled
-        res.status(400).json({ error: '2FA not enabled for this user' });
-        return;
+        if (!usuario.twoFactorEnabled) {
+          res.status(400).json({ error: '2FA not enabled for this user' });
+          return;
+        }
+
+        // The temporary token is good for one successful verification only.
+        const claims = (req as TwoFactorRequest).twoFactorToken;
+        if (!claims || !(await consumeTwoFactorToken(claims.jti, claims.exp))) {
+          res.status(401).json({
+            error: 'This two-factor token has already been used. Log in again.',
+            code: 'TWO_FACTOR_TOKEN_USED'
+          });
+          return;
+        }
       }
 
       // Generate final token after successful 2FA
