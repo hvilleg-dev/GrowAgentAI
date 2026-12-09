@@ -6,11 +6,19 @@ import { LIMITES_COSTO } from '@/constants/coaching';
 export class OpenAIProvider implements ILLMProvider {
   name = 'openai' as const;
   private client: OpenAI;
-  private model: string;
+  readonly model: string;
+  private reasoningEffort?: string;
+  private maxCompletionTokens: number;
 
-  constructor(apiKey: string, model: string = 'gpt-4-mini') {
+  constructor(
+    apiKey: string,
+    model: string = 'gpt-6-luna',
+    options: { reasoningEffort?: string; maxCompletionTokens?: number } = {}
+  ) {
     this.client = new OpenAI({ apiKey });
     this.model = model;
+    this.reasoningEffort = options.reasoningEffort || undefined;
+    this.maxCompletionTokens = options.maxCompletionTokens ?? 2048;
   }
 
   async getCompletion(prompt: string, context?: string, history?: ChatMessage[]): Promise<string> {
@@ -32,7 +40,12 @@ export class OpenAIProvider implements ILLMProvider {
             content: prompt
           }
         ],
-        max_tokens: 1024
+        // Reasoning models (gpt-6-luna, gpt-5.x) reject `max_tokens` with HTTP 400.
+        max_completion_tokens: this.maxCompletionTokens,
+        // SDK 4.x types lack 'none'; the API accepts it (verified 2026-12-08).
+        ...(this.reasoningEffort
+          ? { reasoning_effort: this.reasoningEffort as OpenAI.ReasoningEffort }
+          : {})
       });
 
       if (!response.choices[0].message.content) {

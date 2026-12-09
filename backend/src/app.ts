@@ -17,6 +17,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import { initializeDatabase } from '@/database/db';
 import { ProviderRouter } from '@/services/ProviderRouter';
+import { ProviderConfig } from '@/types/providers';
 import { CrisisDetector } from '@/services/CrisisDetector';
 import { createChatRoutes } from '@/routes/chat.routes';
 import { createSessionRoutes } from '@/routes/session.routes';
@@ -62,19 +63,39 @@ async function initializeServices() {
   try {
     await initializeDatabase();
 
+    // Order = fallback order. OpenAI primary (decision D3); gpt-4o-mini shuts down 2027-01-14.
+    const providers: ProviderConfig[] = [
+      {
+        provider: 'openai',
+        id: 'openai',
+        apiKey: process.env.OPENAI_API_KEY || '',
+        model: process.env.OPENAI_MODEL || 'gpt-6-luna',
+        reasoningEffort: process.env.OPENAI_REASONING_EFFORT || 'none',
+        maxCompletionTokens: Number(process.env.OPENAI_MAX_COMPLETION_TOKENS) || 2048
+      }
+    ];
+    const openaiFallbackModel = process.env.OPENAI_FALLBACK_MODEL ?? 'gpt-5.6-luna';
+    if (openaiFallbackModel) {
+      providers.push({
+        provider: 'openai',
+        id: 'openai-fallback',
+        apiKey: process.env.OPENAI_API_KEY || '',
+        model: openaiFallbackModel,
+        reasoningEffort: process.env.OPENAI_FALLBACK_REASONING_EFFORT || 'none',
+        maxCompletionTokens: Number(process.env.OPENAI_MAX_COMPLETION_TOKENS) || 2048
+      });
+    }
+    // Claude only when explicitly configured (no hard-coded, possibly retired model).
+    if (process.env.ANTHROPIC_API_KEY && process.env.ANTHROPIC_MODEL) {
+      providers.push({
+        provider: 'claude',
+        apiKey: process.env.ANTHROPIC_API_KEY,
+        model: process.env.ANTHROPIC_MODEL
+      });
+    }
+
     const routerConfig = {
-      providers: [
-        {
-          provider: 'claude' as const,
-          apiKey: process.env.ANTHROPIC_API_KEY || '',
-          model: 'claude-3-5-sonnet-20241022'
-        },
-        {
-          provider: 'openai' as const,
-          apiKey: process.env.OPENAI_API_KEY || '',
-          model: 'gpt-4o-mini'
-        }
-      ],
+      providers,
       crisis: {
         enableRegex: true,
         enableAI: true,
