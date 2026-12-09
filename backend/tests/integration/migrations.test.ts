@@ -1,5 +1,6 @@
 import { Client } from 'pg';
 import { AppDataSource, initializeDatabase, closeDatabase } from '@/database/db';
+import { AddConsumedTwoFactorTokens1796840534163 } from '@/database/migrations/1796840534163-AddConsumedTwoFactorTokens';
 import { AddKnowledgeChunkContentHash1796842809967 } from '@/database/migrations/1796842809967-AddKnowledgeChunkContentHash';
 import { getTestDatabaseUrl } from '../setup/testDatabase';
 
@@ -36,6 +37,7 @@ const appliedMigrations = async (): Promise<string[]> =>
 const MIGRATION_NAMES = [
   'Baseline1796688000000',
   'AddKnowledgeChunks1796688000001',
+  'AddConsumedTwoFactorTokens1796840534163',
   'AddKnowledgeChunkContentHash1796842809967'
 ];
 
@@ -57,7 +59,7 @@ describe('Database migrations', () => {
   });
 
   it('builds the complete schema from an empty database and records the migrations', async () => {
-    for (const table of [...ENTITY_TABLES, 'knowledge_chunks', 'migraciones_typeorm']) {
+    for (const table of [...ENTITY_TABLES, 'knowledge_chunks', 'consumed_two_factor_tokens', 'migraciones_typeorm']) {
       expect({ table, exists: await tableExists(table) }).toEqual({ table, exists: true });
     }
     expect(await appliedMigrations()).toEqual(MIGRATION_NAMES);
@@ -164,6 +166,34 @@ describe('Database migrations', () => {
       expect(rows).toHaveLength(4); // a.md/Uno, a.md/Dos, b.md/Uno and the section-less one
       expect(await AppDataSource.query('SELECT 1 FROM knowledge_chunks WHERE content_hash IS DISTINCT FROM md5(contenido)')).toHaveLength(0);
       await AppDataSource.query('TRUNCATE knowledge_chunks');
+    });
+  });
+
+  describe('consumed_two_factor_tokens', () => {
+    it('can be reverted and applied again without touching other tables', async () => {
+      const queryRunner = AppDataSource.createQueryRunner();
+      try {
+        const migration = new AddConsumedTwoFactorTokens1796840534163();
+        await migration.down(queryRunner);
+        expect(await tableExists('consumed_two_factor_tokens')).toBe(false);
+        expect(await tableExists('usuarios')).toBe(true);
+
+        await migration.up(queryRunner);
+        await migration.up(queryRunner); // idempotent
+        expect(await tableExists('consumed_two_factor_tokens')).toBe(true);
+      } finally {
+        await queryRunner.release();
+      }
+    });
+
+    it('accepts a token id once: the second insert of the same id conflicts', async () => {
+      const insert = () =>
+        AppDataSource.query(
+          `INSERT INTO consumed_two_factor_tokens (jti, "expiresAt") VALUES ('00000000-0000-4000-8000-0000000000aa', NOW() + INTERVAL '5 minutes') ON CONFLICT (jti) DO NOTHING RETURNING jti`
+        );
+      expect(await insert()).toHaveLength(1);
+      expect(await insert()).toHaveLength(0);
+      await AppDataSource.query('TRUNCATE consumed_two_factor_tokens');
     });
   });
 
