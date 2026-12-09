@@ -83,7 +83,25 @@ describe('Knowledge base seeder (fake embeddings, test database)', () => {
 
   it('two seeders running at the same time still leave one row per chunk', async () => {
     const chunks = chunkCorpus(CORPUS);
-    await Promise.all([seed(chunks), seed(chunks)]);
+    // Both seeders see an empty index, then are released together to write the same chunks.
+    let waiting = 0;
+    let release!: () => void;
+    const bothReady = new Promise<void>(resolve => (release = resolve));
+    const gated: EmbeddingProvider = {
+      embed: async texts => {
+        waiting += 1;
+        if (waiting === 2) release();
+        await bothReady;
+        return embeddings.embed(texts);
+      }
+    };
+
+    const reports = await Promise.all([
+      seedChunks(pool, gated, chunks, options()),
+      seedChunks(pool, gated, chunks, options())
+    ]);
+
+    expect(reports.map(report => report.inserted)).toEqual([6, 6]); // neither saw the other's rows
     expect(await count()).toBe(6);
   });
 
