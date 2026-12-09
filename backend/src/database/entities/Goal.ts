@@ -9,6 +9,9 @@ import {
 } from 'typeorm';
 import { Usuario } from './Usuario';
 
+export const GOAL_STATUSES = ['not_started', 'in_progress', 'completed'] as const;
+export type GoalStatus = (typeof GOAL_STATUSES)[number];
+
 @Entity('goals')
 export class Goal {
   @PrimaryColumn('uuid')
@@ -33,7 +36,7 @@ export class Goal {
   will: string;
 
   @Column({ type: 'varchar', default: 'not_started' })
-  status: 'not_started' | 'in_progress' | 'completed';
+  status: GoalStatus;
 
   @CreateDateColumn()
   criadoEn: Date;

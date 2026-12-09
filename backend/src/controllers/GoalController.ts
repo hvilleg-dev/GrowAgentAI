@@ -4,6 +4,7 @@ import { AppDataSource } from '@/database/db';
 import { Goal, Usuario } from '@/database/entities';
 import { NotFoundError } from '@/errors/AppError';
 import { resolveUserId, findOwnedGoal } from '@/utils/ownership';
+import { validateData, schemas } from '@/utils/validators';
 
 export class GoalController {
   async create(req: Request, res: Response, next: NextFunction): Promise<void> {
@@ -80,7 +81,7 @@ export class GoalController {
 
   async update(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const { description, goal, reality, options, will, status } = req.body;
+      const { description, goal, reality, options, will, status } = await validateData<Record<string, any>>(req.body, schemas.updateGoal);
 
       const goalRepo = AppDataSource.getRepository(Goal);
       const existingGoal = await findOwnedGoal(req.params.goalId, resolveUserId(req));
