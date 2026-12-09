@@ -1,0 +1,40 @@
+name: Deploy files
+
+# Static checks for the versioned deployment files (deploy/). They run when those files change.
+# Nothing here deploys anything or touches a server.
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - 'deploy/**'
+      - '.github/workflows/deploy-lint.yml'
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - 'deploy/**'
+      - '.github/workflows/deploy-lint.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-lint-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shellcheck:
+    name: shellcheck (deploy/deploy.sh)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      # shellcheck is preinstalled on GitHub-hosted Ubuntu runners.
+      - name: shellcheck
+        run: shellcheck --severity=style deploy/deploy.sh
+
+      - name: Script syntax and --help
+        run: |
+          bash -n deploy/deploy.sh
+          bash deploy/deploy.sh --help | head -n 3

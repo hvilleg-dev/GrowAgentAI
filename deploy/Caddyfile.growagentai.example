@@ -1,0 +1,15 @@
+# DOCUMENTATION ONLY - this file is not applied by anything in this repository.
+#
+# Caddy runs on the server outside this repository and is shared with other services, so it is
+# managed by hand in /etc/caddy/Caddyfile. This is the GrowAgentAI site block as it stands in
+# production (snapshot 2026-12-09). No secrets belong here.
+#
+# The backend listens on localhost:3000 only (see backend/src/app.ts); Caddy terminates HTTPS and
+# forwards to it. After editing the real Caddyfile:  sudo caddy validate --config /etc/caddy/Caddyfile
+# and then                                           sudo systemctl reload caddy
+growagentai.solucionesvirtuales.net {
+    reverse_proxy localhost:3000 {
+        header_up X-Forwarded-Proto https
+    }
+    encode gzip
+}

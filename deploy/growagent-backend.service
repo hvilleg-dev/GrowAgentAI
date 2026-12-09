@@ -1,0 +1,37 @@
+# systemd USER unit for the GrowAgentAI backend (runs the compiled build).
+#
+# Install (as the service user, on the server):
+#   mkdir -p ~/.config/systemd/user
+#   cp deploy/growagent-backend.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now growagent-backend.service
+#   loginctl enable-linger "$USER"      # keeps the user manager (and this unit) running without a login
+# or let `deploy/deploy.sh --install-unit` do it. See deploy/README.md.
+#
+# `%h` is the home directory of the user running the unit (/home/ubuntu in production).
+# Secrets live in backend/.env (EnvironmentFile), never in this file or in the repository.
+#
+# `node start.js` registers the TypeScript path aliases (@/..., @services/..., ...) against dist/
+# and then loads dist/app.js; plain `node dist/app.js` cannot resolve those aliases.
+# The same entrypoint is what the CI smoke test boots.
+#
+# Previous form (ts-node, what production ran until the switch to compiled code), kept for rollback:
+#   ExecStart=%h/GrowAgentAI/backend/node_modules/.bin/ts-node -P tsconfig.json -r tsconfig-paths/register src/app.ts
+
+[Unit]
+Description=GrowAgentAI Backend Service
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/GrowAgentAI/backend
+EnvironmentFile=%h/GrowAgentAI/backend/.env
+# /usr/bin/env resolves `node` through PATH, exactly like the ts-node shebang did.
+ExecStart=/usr/bin/env node start.js
+Restart=always
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=default.target
