@@ -1,6 +1,7 @@
 import { Client } from 'pg';
 import { AppDataSource, initializeDatabase, closeDatabase } from '@/database/db';
 import { AddConsumedTwoFactorTokens1796840534163 } from '@/database/migrations/1796840534163-AddConsumedTwoFactorTokens';
+import { AddKnowledgeChunkContentHash1796842809967 } from '@/database/migrations/1796842809967-AddKnowledgeChunkContentHash';
 import { getTestDatabaseUrl } from '../setup/testDatabase';
 
 const ENTITY_TABLES = [
@@ -36,7 +37,8 @@ const appliedMigrations = async (): Promise<string[]> =>
 const MIGRATION_NAMES = [
   'Baseline1796688000000',
   'AddKnowledgeChunks1796688000001',
-  'AddConsumedTwoFactorTokens1796840534163'
+  'AddConsumedTwoFactorTokens1796840534163',
+  'AddKnowledgeChunkContentHash1796842809967'
 ];
 
 const unit = (index: number): string => `[${Array.from({ length: 1536 }, (_, i) => (i === index ? 1 : 0)).join(',')}]`;
@@ -87,7 +89,7 @@ describe('Database migrations', () => {
       await AppDataSource.query('TRUNCATE knowledge_chunks');
       const insert = (archivo: string, vector: string, idioma = 'es') =>
         AppDataSource.query(
-          'INSERT INTO knowledge_chunks (archivo, seccion, contenido, tokens, vector, idioma) VALUES ($1, $2, $3, $4, $5::vector, $6)',
+          'INSERT INTO knowledge_chunks (archivo, seccion, contenido, tokens, vector, idioma, content_hash) VALUES ($1, $2, $3, $4, $5::vector, $6, md5($3))',
           [archivo, 's', `contenido ${archivo}`, 10, vector, idioma]
         );
       await insert('near.md', unit(0));
@@ -101,6 +103,69 @@ describe('Database migrations', () => {
       );
       expect(rows.map((row: { archivo: string }) => row.archivo)).toEqual(['near.md', 'far.md']);
       expect(Number(rows[0].similarity)).toBeCloseTo(1, 5);
+    });
+  });
+
+  describe('knowledge_chunks content_hash (F2.6)', () => {
+    const migration = new AddKnowledgeChunkContentHash1796842809967();
+    const insertLegacy = (archivo: string, seccion: string | null, contenido: string) =>
+      AppDataSource.query(
+        'INSERT INTO knowledge_chunks (archivo, seccion, contenido, tokens, idioma) VALUES ($1, $2, $3, 10, $4)',
+        [archivo, seccion, contenido, 'es']
+      );
+    const withQueryRunner = async (body: (queryRunner: ReturnType<typeof AppDataSource.createQueryRunner>) => Promise<void>) => {
+      const queryRunner = AppDataSource.createQueryRunner();
+      try {
+        await body(queryRunner);
+      } finally {
+        await queryRunner.release();
+      }
+    };
+
+    it('adds a NOT NULL content_hash and the unique key to the table', async () => {
+      const [column] = await AppDataSource.query(
+        "SELECT is_nullable FROM information_schema.columns WHERE table_name = 'knowledge_chunks' AND column_name = 'content_hash'"
+      );
+      expect(column.is_nullable).toBe('NO');
+      const [constraint] = await AppDataSource.query(
+        "SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conname = 'uq_knowledge_chunks_content'"
+      );
+      expect(constraint.def).toBe('UNIQUE (idioma, archivo, seccion, content_hash)');
+    });
+
+    it('works on an empty table: it can be reverted and applied again', async () => {
+      await AppDataSource.query('TRUNCATE knowledge_chunks');
+      await withQueryRunner(async queryRunner => {
+        await migration.down(queryRunner);
+        const columns = await AppDataSource.query("SELECT 1 FROM information_schema.columns WHERE table_name = 'knowledge_chunks' AND column_name = 'content_hash'");
+        expect(columns).toHaveLength(0);
+
+        await migration.up(queryRunner);
+        await migration.up(queryRunner); // idempotent
+        const restored = await AppDataSource.query("SELECT 1 FROM pg_constraint WHERE conname = 'uq_knowledge_chunks_content'");
+        expect(restored).toHaveLength(1);
+      });
+    });
+
+    it('works on a populated table: backfills md5, collapses exact copies and keeps everything else', async () => {
+      await AppDataSource.query('TRUNCATE knowledge_chunks');
+      await withQueryRunner(async queryRunner => {
+        await migration.down(queryRunner); // the table as the previous release left it
+        await insertLegacy('a.md', 'Uno', 'mismo texto');
+        await insertLegacy('a.md', 'Uno', 'mismo texto'); // the earlier seeder run twice
+        await insertLegacy('a.md', 'Uno', 'mismo texto');
+        await insertLegacy('a.md', 'Dos', 'mismo texto'); // same text, other section: kept
+        await insertLegacy('b.md', 'Uno', 'mismo texto'); // same text, other file: kept
+        await insertLegacy('a.md', null, 'sin seccion');
+        await insertLegacy('a.md', null, 'sin seccion'); // copies with no section collapse too
+
+        await migration.up(queryRunner);
+      });
+
+      const rows = await AppDataSource.query('SELECT archivo, seccion, contenido, content_hash FROM knowledge_chunks ORDER BY archivo, seccion NULLS LAST, contenido');
+      expect(rows).toHaveLength(4); // a.md/Uno, a.md/Dos, b.md/Uno and the section-less one
+      expect(await AppDataSource.query('SELECT 1 FROM knowledge_chunks WHERE content_hash IS DISTINCT FROM md5(contenido)')).toHaveLength(0);
+      await AppDataSource.query('TRUNCATE knowledge_chunks');
     });
   });
 
