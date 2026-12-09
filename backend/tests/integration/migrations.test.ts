@@ -1,6 +1,7 @@
 import { Client } from 'pg';
 import { AppDataSource, initializeDatabase, closeDatabase } from '@/database/db';
 import { AddConsumedTwoFactorTokens1796840534163 } from '@/database/migrations/1796840534163-AddConsumedTwoFactorTokens';
+import { AddCrisisSafetyColumns1796841064880 } from '@/database/migrations/1796841064880-AddCrisisSafetyColumns';
 import { AddKnowledgeChunkContentHash1796842809967 } from '@/database/migrations/1796842809967-AddKnowledgeChunkContentHash';
 import { getTestDatabaseUrl } from '../setup/testDatabase';
 
@@ -56,6 +57,7 @@ const MIGRATION_NAMES = [
   'Baseline1796688000000',
   'AddKnowledgeChunks1796688000001',
   'AddConsumedTwoFactorTokens1796840534163',
+  'AddCrisisSafetyColumns1796841064880',
   'AddKnowledgeChunkContentHash1796842809967',
   ...PROGRESS_MIGRATIONS
 ];
@@ -92,6 +94,66 @@ describe('Database migrations', () => {
 
   it('is idempotent: running the migrations again changes nothing', async () => {
     expect(await AppDataSource.runMigrations()).toEqual([]);
+  });
+
+  describe('AddCrisisSafetyColumns (emotional-safety protocol)', () => {
+    const safetyColumns = async () =>
+      AppDataSource.query(
+        `SELECT table_name, column_name, is_nullable, column_default FROM information_schema.columns
+         WHERE (table_name, column_name) IN (('usuarios', 'pais'), ('sesiones', 'safetyHold'), ('alertas_crisis', 'capaDeteccion'))
+         ORDER BY table_name`
+      );
+
+    it('adds usuarios.pais and alertas_crisis.capaDeteccion as nullable, and sesiones.safetyHold defaulting to false', async () => {
+      expect(await safetyColumns()).toEqual([
+        { table_name: 'alertas_crisis', column_name: 'capaDeteccion', is_nullable: 'YES', column_default: null },
+        { table_name: 'sesiones', column_name: 'safetyHold', is_nullable: 'NO', column_default: 'false' },
+        { table_name: 'usuarios', column_name: 'pais', is_nullable: 'YES', column_default: null }
+      ]);
+    });
+
+    it('has a working down, and up restores the exact schema the entities describe', async () => {
+      const runner = AppDataSource.createQueryRunner();
+      try {
+        await new AddCrisisSafetyColumns1796841064880().down(runner);
+        expect(await safetyColumns()).toEqual([]);
+
+        await new AddCrisisSafetyColumns1796841064880().up(runner);
+        expect(await safetyColumns()).toHaveLength(3);
+        expect((await AppDataSource.driver.createSchemaBuilder().log()).upQueries).toHaveLength(0);
+      } finally {
+        await runner.release();
+      }
+    });
+
+    it('leaves existing rows valid: the new columns start empty / false', async () => {
+      const runner = AppDataSource.createQueryRunner();
+      try {
+        await new AddCrisisSafetyColumns1796841064880().down(runner);
+        const [{ id: userId }] = await AppDataSource.query(
+          `INSERT INTO usuarios (id, nombre, email, "passwordHash") VALUES (gen_random_uuid(), 'Before', 'before@test.local', 'x') RETURNING id`
+        );
+        const [{ id: sessionId }] = await AppDataSource.query(
+          `INSERT INTO sesiones (id, "usuarioId") VALUES (gen_random_uuid(), $1) RETURNING id`,
+          [userId]
+        );
+
+        await new AddCrisisSafetyColumns1796841064880().up(runner);
+
+        const [user] = await AppDataSource.query('SELECT pais FROM usuarios WHERE id = $1', [userId]);
+        const [session] = await AppDataSource.query('SELECT "safetyHold" FROM sesiones WHERE id = $1', [sessionId]);
+        expect(user.pais).toBeNull();
+        expect(session.safetyHold).toBe(false);
+
+        // Running up again is harmless.
+        await new AddCrisisSafetyColumns1796841064880().up(runner);
+        expect(await safetyColumns()).toHaveLength(3);
+      } finally {
+        await AppDataSource.query(`DELETE FROM sesiones WHERE "usuarioId" IN (SELECT id FROM usuarios WHERE email = 'before@test.local')`);
+        await AppDataSource.query(`DELETE FROM usuarios WHERE email = 'before@test.local'`);
+        await runner.release();
+      }
+    });
   });
 
   describe('Progress Engine migrations (F3.1)', () => {

@@ -3,10 +3,28 @@ export interface ChatMessage {
   content: string;
 }
 
+/** A single-turn request whose answer must be a JSON document that matches `schema`. */
+export interface StructuredCompletionRequest {
+  system: string;
+  user: string;
+  /** Name given to the schema (letters, digits, underscores). */
+  schemaName: string;
+  /** JSON Schema the model's answer must follow. */
+  schema: Record<string, unknown>;
+}
+
+export interface StructuredCompletion {
+  /** Raw JSON text returned by the model. */
+  content: string;
+  model: string;
+}
+
 export interface ILLMProvider {
   name: 'claude' | 'openai';
   readonly model: string;
   getCompletion(prompt: string, context?: string, history?: ChatMessage[]): Promise<string>;
+  /** Optional: only providers that support schema-constrained output can serve classifiers. */
+  getStructuredCompletion?(request: StructuredCompletionRequest): Promise<StructuredCompletion>;
   estimateCost(inputTokens: number, outputTokens: number): number;
 }
 
@@ -25,6 +43,8 @@ export interface ProviderConfig {
 
 export interface RouterConfig {
   providers: ProviderConfig[];
+  /** Model used for cheap structured classification (e.g. the safety classifier). Optional. */
+  classifier?: ProviderConfig;
   fallbackOrder?: string[];
   enableCostTracking?: boolean;
   maxRetries?: number;
@@ -41,20 +61,4 @@ export interface LLMResponse {
   };
   cost: number;
   timestamp?: Date;
-}
-
-export interface CrisisDetectionRequest {
-  text: string;
-  enableAI?: boolean;
-  enableRegex?: boolean;
-  userId?: string;
-  sessionId?: string;
-}
-
-export interface CrisisDetectionResult {
-  level: 'bajo' | 'medio' | 'alto' | 'critico';
-  indicator: string;
-  confidence?: number;
-  detectedAt: Date;
-  detectionMethod: 'regex' | 'ai' | 'hybrid';
 }

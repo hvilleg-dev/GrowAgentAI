@@ -3,7 +3,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { ProviderRouter } from '@/services/ProviderRouter';
 import { CrisisDetector } from '@/services/CrisisDetector';
 import { AppDataSource } from '@/database/db';
-import { Mensaje, Usuario, Goal, Sesion } from '@/database/entities';
+import { Mensaje, Usuario, Goal, Sesion, AlertaCrisis } from '@/database/entities';
 import { NotFoundError } from '@/errors/AppError';
 import { getSystemPrompt } from '@/utils/knowledgeBase';
 import { searchKnowledge } from '@/utils/knowledgeSearch';
@@ -13,6 +13,9 @@ import { getCoachingPhase, getCoachingPhaseStep, getLegacyStageForPhase } from '
 import { parseCoachingState } from '@/services/CoachingStateParser';
 import * as Sentry from '@sentry/node';
 import logger from '@/utils/logger';
+import { isBlockingLevel, type CrisisAssessment } from '@/services/crisis/types';
+import { buildSafetyReply, getSupportiveInstruction, resolveResources, toSafetyLanguage } from '@/services/crisis/safetyConfig';
+import { reportCrisisToSentry, toAlertRiskLevel, toLegacyCrisisLevel } from '@/services/crisis/crisisReporting';
 
 /** How many of the most recent stored messages are sent to the model as conversation context. */
 const HISTORY_MESSAGE_LIMIT = 20;
@@ -122,9 +125,14 @@ Estado: ${goal.status}
         content: m.contenido
       }));
 
-      // Crisis detection
-      const crisisResult = await this.crisisDetector.detectCrisis(message);
-      this.crisisDetector.throwIfCrisis(crisisResult);
+      // Emotional-safety check: pattern layer first, then the classifier when the pattern layer is inconclusive.
+      const crisis = await this.crisisDetector.assess(message, { previousMessages: history });
+
+      // RISK / IMMINENT: answer with the predefined safety message (HTTP 200, no model call for the reply).
+      if (isBlockingLevel(crisis.level)) {
+        await this.respondWithSafetyMessage(res, { usuario, sesion, sessionId, message, crisis, startTime });
+        return;
+      }
 
       // Save user message
       const userMessage = new Mensaje();
@@ -198,7 +206,14 @@ PERFIL DEL CLIENTE EN ESTA SESIÓN:
 ${usuario.ocupacion ? `- Ocupación: ${usuario.ocupacion}` : ''}
 - Estilo de coaching preferido: ${styleDescription}
 - Idioma de respuesta: Español`;
-      const userContext = `${kbSystemPrompt}${processContext}${goalContext}${knowledgeContext}`;
+
+      // DISTRESS (or a session that already received a safety reply): the coach continues, in a supportive tone.
+      const needsSupportiveTone = crisis.level === 'DISTRESS' || sesion.safetyHold;
+      if (crisis.level === 'DISTRESS') {
+        logger.info('crisis_distress', { sessionId, layer: crisis.layer, indicator: crisis.indicator, classifier: crisis.classifier });
+      }
+      const supportiveContext = needsSupportiveTone ? `\n${getSupportiveInstruction(toSafetyLanguage(usuario.idioma))}` : '';
+      const userContext = `${kbSystemPrompt}${processContext}${goalContext}${knowledgeContext}${supportiveContext}`;
 
       // Get AI response with full conversation history
       const response = await this.router.route(message, userContext, undefined, history);
@@ -264,11 +279,102 @@ ${usuario.ocupacion ? `- Ocupación: ${usuario.ocupacion}` : ''}
         coachingPhase: resultingPhase,
         coachingStep: getCoachingPhaseStep(resultingPhase),
         timestamp: coachMessage.criadoEn.toISOString(),
-        crisisLevel: crisisResult?.level
+        crisisLevel: toLegacyCrisisLevel(crisis.level)
       });
     } catch (error) {
       next(error);
     }
+  }
+
+  /**
+   * Predefined reply for RISK / IMMINENT: localized, with the help resources for the user's country.
+   * It also stores the exchange, the alert row and the session's safety hold in one transaction, then
+   * reports the event (without the message) to Sentry. If storing fails, the user still gets the reply.
+   */
+  private async respondWithSafetyMessage(
+    res: Response,
+    args: { usuario: Usuario; sesion: Sesion; sessionId: string; message: string; crisis: CrisisAssessment; startTime: number }
+  ): Promise<void> {
+    const { usuario, sesion, sessionId, message, crisis, startTime } = args;
+    const level = crisis.level as 'RISK' | 'IMMINENT';
+    const language = toSafetyLanguage(usuario.idioma);
+    const resources = resolveResources(usuario.pais, language);
+    const content = buildSafetyReply(level, crisis.category ?? 'self_harm', language, resources);
+
+    const userMessage = new Mensaje();
+    userMessage.id = uuidv4();
+    userMessage.sesionId = sessionId;
+    userMessage.rol = 'usuario';
+    userMessage.contenido = message;
+    userMessage.etapa = sesion.etapaActual;
+    userMessage.criadoEn = new Date();
+
+    const safetyMessage = new Mensaje();
+    safetyMessage.id = uuidv4();
+    safetyMessage.sesionId = sessionId;
+    safetyMessage.rol = 'coach';
+    safetyMessage.contenido = content;
+    safetyMessage.etapa = sesion.etapaActual;
+    safetyMessage.proveedor = 'safety';
+    safetyMessage.costo = 0;
+    // One millisecond later, so the stored order is always user message, then safety reply.
+    safetyMessage.criadoEn = new Date(userMessage.criadoEn.getTime() + 1);
+
+    const alert = new AlertaCrisis();
+    alert.id = uuidv4();
+    alert.sesionId = sessionId;
+    alert.usuarioId = usuario.id;
+    alert.nivelRiesgo = toAlertRiskLevel(level);
+    alert.indicador = crisis.indicator ?? 'unspecified';
+    alert.capaDeteccion = crisis.layer;
+
+    let persisted = true;
+    try {
+      await AppDataSource.transaction(async manager => {
+        await manager.save(userMessage);
+        await manager.save(alert);
+        await manager.update(Sesion, { id: sessionId }, { safetyHold: true });
+        await manager.save(safetyMessage);
+      });
+      sesion.safetyHold = true;
+    } catch (error) {
+      persisted = false;
+      // Name only: database errors can quote the statement's parameters, i.e. the message.
+      logger.error('crisis_persist_failed', { sessionId, error: (error as Error)?.name });
+    }
+
+    logger.info('crisis_safety_reply', {
+      sessionId,
+      level,
+      layer: crisis.layer,
+      indicator: crisis.indicator,
+      classifier: crisis.classifier,
+      persisted
+    });
+    reportCrisisToSentry(crisis, persisted ? alert.id : null);
+
+    const resultingPhase = getCoachingPhase(sesion.etapaActual);
+    res.json({
+      id: safetyMessage.id,
+      content,
+      role: 'assistant',
+      provider: 'safety',
+      model: 'predefined',
+      cost: 0,
+      latency: Date.now() - startTime,
+      sessionId,
+      etapaActual: sesion.etapaActual,
+      coachingPhase: resultingPhase,
+      coachingStep: getCoachingPhaseStep(resultingPhase),
+      timestamp: safetyMessage.criadoEn.toISOString(),
+      crisisLevel: toLegacyCrisisLevel(level),
+      safety: {
+        level,
+        category: crisis.category ?? 'self_harm',
+        hold: true,
+        resources
+      }
+    });
   }
 
   async getHistory(req: Request, res: Response, next: NextFunction): Promise<void> {

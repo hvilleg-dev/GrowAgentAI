@@ -48,6 +48,10 @@ export class Usuario {
   @Column({ nullable: true, length: 50 })
   estiloCoaching?: string;
 
+  /** ISO 3166-1 alpha-2 country code chosen by the user; selects the help resources shown in the safety response. */
+  @Column({ type: 'varchar', length: 2, nullable: true })
+  pais?: string | null;
+
   @Column({ default: true })
   activo: boolean;
 
