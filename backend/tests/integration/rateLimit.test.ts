@@ -1,4 +1,6 @@
 import request from 'supertest';
+import jwt from 'jsonwebtoken';
+import { randomBytes } from 'crypto';
 import type { Express } from 'express';
 import { AppDataSource } from '@/database/db';
 import {
@@ -104,9 +106,11 @@ describe('Rate limits', () => {
       for (const call of calls) expect((await call()).status).toBe(429);
     });
 
-    it('does not spend the budget of a user for requests that carry no valid token', async () => {
+    it('does not spend the budget of a user for a forged token that claims to be them', async () => {
+      // Well formed and carrying A's id, but signed with a secret the server does not know.
+      const forged = jwt.sign({ userId: A.id, email: A.email }, randomBytes(32).toString('hex'));
       for (let i = 0; i < 10; i++) {
-        expect((await request(app).get('/api/goals').set('Authorization', 'Bearer no-es-un-token')).status).toBe(401);
+        expect((await request(app).get('/api/goals').set(bearer(forged))).status).toBe(401);
       }
       expect((await listGoals(A)).status).toBe(200);
     });
