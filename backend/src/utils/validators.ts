@@ -2,6 +2,9 @@ import Joi from 'joi';
 import { ValidationError } from '@/errors/AppError';
 import { GOAL_STATUSES } from '@/database/entities/Goal';
 
+/** Longest chat message accepted, in characters. Every message is sent to the model. */
+export const MAX_CHAT_MESSAGE_LENGTH = 5000;
+
 export const schemas = {
   createSession: Joi.object({
     // Optional: the owner is always the token's user. If sent, it must match (checked by resolveUserId).
@@ -15,7 +18,7 @@ export const schemas = {
   chat: Joi.object({
     sessionId: Joi.string().uuid().required(),
     userId: Joi.string().uuid().required(),
-    message: Joi.string().min(1).max(5000).required()
+    message: Joi.string().min(1).max(MAX_CHAT_MESSAGE_LENGTH).required()
   }),
 
   // Fields the update route reads. Everything is optional; unknown keys are tolerated and ignored

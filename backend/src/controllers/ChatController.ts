@@ -8,6 +8,7 @@ import { NotFoundError } from '@/errors/AppError';
 import { getSystemPrompt } from '@/utils/knowledgeBase';
 import { searchKnowledge } from '@/utils/knowledgeSearch';
 import { resolveUserId, findOwnedSession } from '@/utils/ownership';
+import { MAX_CHAT_MESSAGE_LENGTH } from '@/utils/validators';
 
 export class ChatController {
   constructor(
@@ -22,6 +23,14 @@ export class ChatController {
       if (!sessionId || !message) {
         res.status(400).json({
           error: 'Missing required fields: sessionId, message'
+        });
+        return;
+      }
+
+      if (typeof message !== 'string' || message.length > MAX_CHAT_MESSAGE_LENGTH) {
+        res.status(400).json({
+          error: `message must be text of at most ${MAX_CHAT_MESSAGE_LENGTH} characters`,
+          code: 'VALIDATION_ERROR'
         });
         return;
       }

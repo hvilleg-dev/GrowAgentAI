@@ -3,6 +3,7 @@ import request from 'supertest';
 import { AppDataSource, initializeDatabase, closeDatabase } from '@/database/db';
 import { createApp } from '@/createApp';
 import { resetRateLimiters } from '@/middleware/rateLimit';
+import { resetApiRateLimiters, type ApiRateLimits } from '@/middleware/apiRateLimit';
 import { CrisisDetector } from '@/services/CrisisDetector';
 import type { ProviderRouter } from '@/services/ProviderRouter';
 import type { ChatMessage, LLMResponse } from '@/types/providers';
@@ -44,7 +45,7 @@ export interface TestContext {
 }
 
 /** Initializes the (test) database and builds the real Express app around a fake provider. */
-export async function buildTestApp(): Promise<TestContext> {
+export async function buildTestApp(options: { rateLimits?: Partial<ApiRateLimits> } = {}): Promise<TestContext> {
   await initializeDatabase();
 
   // Belt and braces: the connection must be the safe test database.
@@ -56,7 +57,8 @@ export async function buildTestApp(): Promise<TestContext> {
   const provider = new FakeProviderRouter();
   const app = createApp({
     providerRouter: provider as unknown as ProviderRouter,
-    crisisDetector: new CrisisDetector()
+    crisisDetector: new CrisisDetector(),
+    rateLimits: options.rateLimits
   });
   return { app, provider };
 }
@@ -68,6 +70,7 @@ export async function closeTestApp(): Promise<void> {
 /** Empties every table (keeps the schema) and clears rate-limit counters. Call from beforeEach. */
 export async function resetDatabase(): Promise<void> {
   resetRateLimiters();
+  resetApiRateLimiters();
   const tables: Array<{ tablename: string }> = await AppDataSource.query(
     "SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'migraciones_typeorm'"
   );

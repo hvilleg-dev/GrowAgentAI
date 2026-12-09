@@ -10,6 +10,8 @@ import { createAuthRoutes } from '@/routes/auth.routes';
 import { createGoalRoutes } from '@/routes/goal.routes';
 import { createFeedbackRoutes } from '@/routes/feedback.routes';
 import { AppError } from '@/errors/AppError';
+import { authMiddleware } from '@/middleware/auth.middleware';
+import { ApiRateLimits, createApiRateLimiters, parseApiRateLimits } from '@/middleware/apiRateLimit';
 import logger from '@/utils/logger';
 
 export interface AppDependencies {
@@ -17,6 +19,8 @@ export interface AppDependencies {
   crisisDetector: CrisisDetector;
   /** Only reported by the health endpoints; the caller decides where to listen. */
   port?: number;
+  /** Request budgets. Anything not given comes from the environment, then from the defaults. */
+  rateLimits?: Partial<ApiRateLimits>;
 }
 
 /**
@@ -42,8 +46,9 @@ export function parseTrustProxy(value: string | undefined): boolean | number | s
   return raw;
 }
 
-export function createApp({ providerRouter, crisisDetector, port }: AppDependencies): Express {
+export function createApp({ providerRouter, crisisDetector, port, rateLimits }: AppDependencies): Express {
   const app: Express = express();
+  const limiters = createApiRateLimiters(parseApiRateLimits(process.env, rateLimits));
   app.set('trust proxy', parseTrustProxy(process.env.TRUST_PROXY));
 
   // Middleware
@@ -71,6 +76,8 @@ export function createApp({ providerRouter, crisisDetector, port }: AppDependenc
       allowedHeaders: ['Content-Type', 'Authorization', 'X-Device-Id']
     })
   );
+  // Budget per client address for the whole API, checked before the body is read.
+  app.use('/api', limiters.ip);
   app.use(express.json());
 
   // Health Check Endpoints (must be before error handlers)
@@ -102,10 +109,14 @@ export function createApp({ providerRouter, crisisDetector, port }: AppDependenc
 
   // Mount routes BEFORE error handlers
   app.use('/api/auth', createAuthRoutes());
+  // Authenticated areas: one budget per verified user. Every route still checks the token itself.
+  // Sending a chat message calls the model, so it also has its own, tighter budgets.
+  app.use('/api/chat', authMiddleware, limiters.user);
+  app.post('/api/chat', limiters.chatPerMinute, limiters.chatPerDay);
   app.use('/api/chat', createChatRoutes(providerRouter, crisisDetector));
-  app.use('/api/sessions', createSessionRoutes());
-  app.use('/api/goals', createGoalRoutes());
-  app.use('/api/feedback', createFeedbackRoutes());
+  app.use('/api/sessions', authMiddleware, limiters.user, createSessionRoutes());
+  app.use('/api/goals', authMiddleware, limiters.user, createGoalRoutes());
+  app.use('/api/feedback', authMiddleware, limiters.user, createFeedbackRoutes());
 
   // Sentry error handler (before custom error handler)
   app.use(Sentry.Handlers.errorHandler());
