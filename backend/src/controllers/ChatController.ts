@@ -3,12 +3,16 @@ import { v4 as uuidv4 } from 'uuid';
 import { ProviderRouter } from '@/services/ProviderRouter';
 import { CrisisDetector } from '@/services/CrisisDetector';
 import { AppDataSource } from '@/database/db';
-import { Mensaje, Usuario, Goal } from '@/database/entities';
+import { Mensaje, Usuario, Goal, Sesion } from '@/database/entities';
 import { NotFoundError } from '@/errors/AppError';
 import { getSystemPrompt } from '@/utils/knowledgeBase';
 import { searchKnowledge } from '@/utils/knowledgeSearch';
 import { resolveUserId, findOwnedSession } from '@/utils/ownership';
 import { MAX_CHAT_MESSAGE_LENGTH } from '@/utils/validators';
+import { getCoachingPhase, getCoachingPhaseStep, getLegacyStageForPhase } from '@/types/coaching';
+import { parseCoachingState } from '@/services/CoachingStateParser';
+import * as Sentry from '@sentry/node';
+import logger from '@/utils/logger';
 
 export class ChatController {
   constructor(
@@ -40,6 +44,7 @@ export class ChatController {
 
       const startTime = Date.now();
       const mensajeRepo = AppDataSource.getRepository(Mensaje);
+      const sesionRepo = AppDataSource.getRepository(Sesion);
       const usuarioRepo = AppDataSource.getRepository(Usuario);
 
       // Get user profile for context
@@ -80,15 +85,23 @@ export class ChatController {
             goal.status = 'in_progress';
             await goalRepo.save(goal);
           }
-          goalContext = `
+          const isEnglish = usuario.idioma === 'en';
+          goalContext = isEnglish ? `
 --- GOAL CONTEXT ---
 Goal: ${goal.goal}
 ${goal.description ? `Description: ${goal.description}` : ''}
-Current Reality: ${goal.reality || 'Not yet explored'}
+Current reality: ${goal.reality || 'Not yet explored'}
 Options identified: ${goal.options?.join(', ') || 'Not yet explored'}
 Commitment: ${goal.will || 'Not yet defined'}
 Status: ${goal.status}
-Current GROW stage: ${sesion.etapaActual}
+--------------------` : `
+--- CONTEXTO DEL OBJETIVO ---
+Meta: ${goal.goal}
+${goal.description ? `Descripción: ${goal.description}` : ''}
+Realidad actual: ${goal.reality || 'Pendiente de explorar'}
+Opciones identificadas: ${goal.options?.join(', ') || 'Pendiente de explorar'}
+Compromiso: ${goal.will || 'Pendiente de definir'}
+Estado: ${goal.status}
 --------------------`;
         }
       }
@@ -114,6 +127,7 @@ Current GROW stage: ${sesion.etapaActual}
       userMessage.sesionId = sessionId;
       userMessage.rol = 'usuario';
       userMessage.contenido = message;
+      userMessage.etapa = sesion.etapaActual;
       userMessage.criadoEn = new Date();
       await mensajeRepo.save(userMessage);
 
@@ -145,8 +159,32 @@ Current GROW stage: ${sesion.etapaActual}
         : '';
 
       // Append client-specific context to KB system prompt
-      const userContext = `${kbSystemPrompt}
-
+      const currentPhase = getCoachingPhase(sesion.etapaActual);
+      const currentStep = getCoachingPhaseStep(currentPhase);
+      const isEnglish = usuario.idioma === 'en';
+      const processContext = isEnglish ? `
+--- FIVE-STEP PROCESS STATE ---
+- Phase saved when this turn started: ${currentPhase}
+- User-facing step: ${currentStep} of 5
+- Legacy database stage: ${sesion.etapaActual}
+- Session outcome: ${sesion.objetivo || 'Not yet defined'}
+- Use the conversation history to decide whether to stay in this phase, move forward, or revisit an earlier one. Do not force a rigid sequence.
+- Append the private GROW_STATE marker required by the system prompt at the end of your response.
+---
+USER PROFILE FOR THIS SESSION:
+- Name: ${usuario.nombre}
+- Age: ${usuario.edad || 'not provided'}
+- Gender: ${usuario.genero || 'not provided'}
+${usuario.ocupacion ? `- Occupation: ${usuario.ocupacion}` : ''}
+- Preferred coaching style: ${styleDescription}
+- Response language: English` : `
+--- ESTADO DEL PROCESO (cinco pasos) ---
+- Fase guardada al iniciar este turno: ${currentPhase}
+- Paso visible: ${currentStep} de 5
+- Etapa heredada de base de datos: ${sesion.etapaActual}
+- Resultado de la sesión: ${sesion.objetivo || 'Pendiente de definir'}
+- Usa el historial para decidir si conviene mantener esta fase, avanzar o volver a una anterior. No fuerces una secuencia rígida.
+- Al final de la respuesta incluye el marcador privado GROW_STATE requerido por el prompt.
 ---
 PERFIL DEL CLIENTE EN ESTA SESIÓN:
 - Nombre: ${usuario.nombre}
@@ -154,18 +192,51 @@ PERFIL DEL CLIENTE EN ESTA SESIÓN:
 - Género: ${usuario.genero || 'no indicado'}
 ${usuario.ocupacion ? `- Ocupación: ${usuario.ocupacion}` : ''}
 - Estilo de coaching preferido: ${styleDescription}
-- Idioma de respuesta: ${usuario.idioma === 'en' ? 'English' : 'Español'}
-${goalContext}${knowledgeContext}`;
+- Idioma de respuesta: Español`;
+      const userContext = `${kbSystemPrompt}${processContext}${goalContext}${knowledgeContext}`;
 
       // Get AI response with full conversation history
       const response = await this.router.route(message, userContext, undefined, history);
 
-      // Save coach message
+      // Extract private phase metadata and persist it using the existing DB enum.
+      // This keeps old sessions and PostgreSQL enum values backward-compatible.
+      const parsedResponse = parseCoachingState(response.content);
+      let phaseChanged = false;
+      if (parsedResponse.phase) {
+        const nextLegacyStage = getLegacyStageForPhase(parsedResponse.phase);
+        if (sesion.etapaActual !== nextLegacyStage) {
+          sesion.etapaActual = nextLegacyStage;
+          sesion.actualizadaEn = new Date();
+          await sesionRepo.save(sesion);
+          phaseChanged = true;
+        }
+      }
+      const resultingPhase = getCoachingPhase(sesion.etapaActual);
+
+      // Per-turn telemetry (C-2): never includes message content. Without it there is
+      // no way to know whether the model follows the <GROW_STATE> protocol.
+      const markerTelemetry = {
+        marker_present: parsedResponse.markerPresent,
+        marker_valid: parsedResponse.markerValid,
+        phase_changed: phaseChanged,
+        phase: resultingPhase,
+        provider: response.provider,
+        model: response.model
+      };
+      logger.info('coaching_marker', { sessionId, ...markerTelemetry });
+      Sentry.addBreadcrumb({ category: 'coaching', message: 'coaching_marker', level: 'info', data: markerTelemetry });
+      if (parsedResponse.markerPresent && !parsedResponse.markerValid) {
+        // A malformed marker points at a prompt/model regression; surface it.
+        Sentry.captureMessage('coaching_marker_invalid', { level: 'warning', tags: { model: response.model } });
+      }
+
+      // Save coach message without the private state marker.
       const coachMessage = new Mensaje();
       coachMessage.id = uuidv4();
       coachMessage.sesionId = sessionId;
       coachMessage.rol = 'coach';
-      coachMessage.contenido = response.content;
+      coachMessage.contenido = parsedResponse.content;
+      coachMessage.etapa = sesion.etapaActual;
       coachMessage.proveedor = response.provider;
       coachMessage.tokensEntrada = response.tokens.input;
       coachMessage.tokensSalida = response.tokens.output;
@@ -177,13 +248,16 @@ ${goalContext}${knowledgeContext}`;
 
       res.json({
         id: coachMessage.id,
-        content: response.content,
+        content: parsedResponse.content,
         role: 'assistant',
         provider: response.provider,
         model: response.model,
         cost: response.cost,
         latency: latency,
         sessionId: sessionId,
+        etapaActual: sesion.etapaActual,
+        coachingPhase: resultingPhase,
+        coachingStep: getCoachingPhaseStep(resultingPhase),
         timestamp: coachMessage.criadoEn.toISOString(),
         crisisLevel: crisisResult?.level
       });

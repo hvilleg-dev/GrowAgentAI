@@ -36,6 +36,8 @@ COPY backend/package*.json ./
 COPY backend/tsconfig.json ./
 COPY backend/tsconfig.dev.json ./
 COPY backend/src ./src
+# Runtime system-prompt templates only; RAG chunks are retrieved from PostgreSQL/pgvector.
+COPY backend/base_conocimientos ./base_conocimientos
 
 # Change ownership to nodejs user
 RUN chown -R nodejs:nodejs /app

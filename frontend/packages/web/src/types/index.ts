@@ -75,6 +75,9 @@ export interface ChatResponse {
   role: 'assistant'
   content: string
   crisisLevel?: string
+  etapaActual?: string
+  coachingPhase?: 'FOCUS' | 'EXPLORE' | 'OPTIONS' | 'ACTION' | 'REVIEW'
+  coachingStep?: number
   timestamp: string
 }
 

@@ -34,6 +34,9 @@ out
 .nuxt
 .cache
 
+# Private/reference RAG source corpus (ingestion input, not runtime assets)
+.internal/
+
 # Documentation
 docs
 README.md

@@ -1,0 +1,40 @@
+import { CoachingPhase } from '@/types/coaching';
+
+export interface ParsedCoachingState {
+  content: string;
+  phase?: CoachingPhase;
+  /** True when a <GROW_STATE> block was found in the model output. */
+  markerPresent: boolean;
+  /** True when the block carried a valid CoachingPhase value. */
+  markerValid: boolean;
+}
+
+const STATE_BLOCK = /<GROW_STATE>\s*([\s\S]*?)\s*<\/GROW_STATE>/i;
+const VALID_PHASES = new Set<string>(Object.values(CoachingPhase));
+
+/**
+ * Extracts the private state marker requested by the system prompt.
+ * The marker is removed from user-visible text even when its JSON is invalid.
+ * If a provider omits it, the caller can safely retain the previous phase.
+ */
+export function parseCoachingState(content: string): ParsedCoachingState {
+  const match = content.match(STATE_BLOCK);
+  if (!match) return { content: content.trim(), markerPresent: false, markerValid: false };
+
+  let phase: CoachingPhase | undefined;
+  try {
+    const payload = JSON.parse(match[1]);
+    if (payload && typeof payload.phase === 'string' && VALID_PHASES.has(payload.phase)) {
+      phase = payload.phase as CoachingPhase;
+    }
+  } catch {
+    // Keep the conversation usable if a provider returns malformed metadata.
+  }
+
+  return {
+    content: content.replace(match[0], '').trim(),
+    phase,
+    markerPresent: true,
+    markerValid: phase !== undefined
+  };
+}

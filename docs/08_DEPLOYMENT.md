@@ -391,3 +391,9 @@ docker compose up -d
 ---
 
 [Back to Docs](00_START_HERE.md)
+
+## Private coaching knowledge base (optional)
+
+The repository includes small, tracked runtime prompts under `backend/base_conocimientos`; the app reads them from `GROW_PROMPTS_PATH` (in Docker, `/app/base_conocimientos`). The extended knowledge base stays private under `.internal/base_conocimientos` and is intentionally not copied into any image.
+
+The extended knowledge base is not read at runtime. It is loaded into the `knowledge_chunks` table (pgvector) by the manual `seed:kb` script, run from a trusted machine with `GROW_KB_SOURCE_PATH` pointing at a directory that contains both `es/` and `en/` subfolders. Take a database backup first and never run the seed against production unattended. See `docs/RAG_ARCHITECTURE_ES.md`.

@@ -11,9 +11,9 @@ export class GoalController {
     try {
       const { usuarioId: claimedUserId, description, goal, reality, options, will } = req.body;
 
-      // REQUIRED fields: description, goal, reality
-      if (!description || !goal || !reality) {
-        res.status(400).json({ error: 'Missing required fields: description, goal, reality' });
+      // Keep goal creation lightweight: reality/options/action are explored with the coach.
+      if (!description || !goal) {
+        res.status(400).json({ error: 'Missing required fields: description, goal' });
         return;
       }
 
@@ -33,7 +33,7 @@ export class GoalController {
       newGoal.usuarioId = usuarioId;
       newGoal.description = description;
       newGoal.goal = goal;
-      newGoal.reality = reality;
+      newGoal.reality = (reality && String(reality).trim()) ? String(reality).trim() : '';
 
       // OPTIONAL fields - empty if not provided
       if (Array.isArray(options) && options.length > 0) {

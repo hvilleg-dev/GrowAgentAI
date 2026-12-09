@@ -166,6 +166,10 @@ NOTES.md
 
 # Knowledge Base (managed in database, not in repo)
 base_conocimientos/
+# Track only the minimal runtime system prompts; keep the private RAG knowledge base ignored.
+!backend/base_conocimientos/
+!backend/base_conocimientos/system_prompt_es.md
+!backend/base_conocimientos/system_prompt_en.md
 base_conocimiento_chat/
 
 # Image files

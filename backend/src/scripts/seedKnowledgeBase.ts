@@ -4,15 +4,33 @@ import OpenAI from 'openai';
 import { Pool } from 'pg';
 
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
-const KB_PATH = path.resolve(__dirname, '../../base_conocimientos');
-const BATCH_SIZE = 20;
-const CHUNK_SIZE_TOKENS = 400;
-// const OVERLAP_TOKENS = 100;
 
 if (!OPENAI_API_KEY) {
   console.error('❌ OPENAI_API_KEY not set in .env');
   process.exit(1);
 }
+
+function resolveKnowledgeBasePath(): string {
+  // Ingestion is an explicit maintenance task, separate from application runtime.
+  // Never infer the source corpus from GROW_PROMPTS_PATH or a Docker volume.
+  const configuredPath = process.env.GROW_KB_SOURCE_PATH?.trim();
+  if (!configuredPath) {
+    throw new Error(
+      'Set GROW_KB_SOURCE_PATH to a source corpus directory containing es/ and en/. ' +
+      'RAG retrieval at runtime uses PostgreSQL/pgvector and does not require these files.'
+    );
+  }
+
+  const resolved = path.resolve(configuredPath);
+  if (!fs.existsSync(path.join(resolved, 'es')) || !fs.existsSync(path.join(resolved, 'en'))) {
+    throw new Error(`Invalid GROW_KB_SOURCE_PATH: ${resolved}. Expected es/ and en/ subdirectories.`);
+  }
+  return resolved;
+}
+const KB_PATH = resolveKnowledgeBasePath();
+const BATCH_SIZE = 20;
+const CHUNK_SIZE_TOKENS = 400;
+// const OVERLAP_TOKENS = 100;
 
 const openai = new OpenAI({ apiKey: OPENAI_API_KEY });
 const pool = new Pool({

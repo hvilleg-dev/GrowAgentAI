@@ -5,7 +5,7 @@
 [![GitHub Forks](https://img.shields.io/github/forks/hvilleg-dev/GrowAgentAI?style=social)](https://github.com/hvilleg-dev/GrowAgentAI)
 [![Discord Community](https://img.shields.io/badge/chat-discord-7289da?style=flat-square)](https://discord.gg/growagentai)
 
-**Una plataforma de coaching conversacional con IA que implementa la metodología GROW de 7 etapas para el seguimiento de objetivos.**
+**Una plataforma de coaching conversacional con IA que adapta el marco GROW a una experiencia sencilla de cinco pasos para acompañar y dar seguimiento a objetivos.**
 
 [English](../README.md) | **Español**
 
@@ -69,14 +69,17 @@ Ver [Guía de Instalación](01_INSTALLATION.md) para instrucciones paso a paso s
 | [**FAQ**](11_FAQ.md) | Preguntas frecuentes |
 | [**Troubleshooting**](12_TROUBLESHOOTING.md) | Problemas comunes & soluciones |
 | [**Roadmap**](13_ROADMAP.md) | Características futuras & visión |
+| [**Método de cinco pasos**](COACHING_METHOD_5_STEPS.md) | Flujo de coaching visible para el usuario |
+| [**Motor de progreso**](PROGRESS_ENGINE_SPEC.md) | Hitos, compromisos y medición de avance |
 
 ## ✨ Características
 
 ### Motor de Coaching Central
 - ✅ Coaching conversacional con IA de Claude
-- ✅ Metodología GROW de 7 etapas con indicadores visuales
-- ✅ Establecimiento de metas & seguimiento de compromisos
-- ✅ Dashboard de progreso con analíticas
+- ✅ Experiencia de coaching de cinco pasos basada en GROW, con indicadores visuales
+- ✅ Creación de metas y contexto GROW estructurado
+- 🧭 Seguimiento de las cinco fases durante las sesiones
+- 📝 Analíticas por hitos: especificadas como siguiente fase de implementación
 - ✅ Historial de sesiones & notas
 - ✅ Soporte multiidioma (ES/EN)
 
@@ -313,7 +316,7 @@ Ver [ROADMAP.md](13_ROADMAP.md) para:
 
 - **20+ marcos de coaching** en 2 idiomas
 - **400+ preguntas de coaching** curadas
-- **Metodología GROW de 7 etapas** con seguimiento visual
+- **Experiencia de coaching de cinco pasos basada en GROW** con seguimiento visual
 - **3 objetivos de plataforma** (Web, Desktop, Mobile)
 - **GDPR + CCPA listos**
 
