@@ -18,7 +18,8 @@ export default function GoalsPage() {
     queryKey: ['goals', user?.id],
     queryFn: async () => {
       if (!user?.id) return []
-      const response = await apiClient.get(`/api/goals/${user.id}`)
+      // The server decides whose goals from the session token.
+      const response = await apiClient.get('/api/goals')
       return response.data
     },
     enabled: !!user?.id,
