@@ -16,6 +16,24 @@ const ENTITY_TABLES = [
   'configuraciones_sistema'
 ];
 
+// Progress Engine (F3.1)
+const PROGRESS_TABLES = [
+  'commitments',
+  'commitment_events',
+  'goal_milestones',
+  'check_ins',
+  'session_insights',
+  'progress_snapshots',
+  'analytics_events'
+];
+
+// The Progress Engine migrations are the last three, in this order.
+const PROGRESS_MIGRATIONS = [
+  'AddCommitments1796848933821',
+  'AddMilestonesAndCheckIns1796848935508',
+  'AddInsightsSnapshotsAndAnalytics1796848937218'
+];
+
 /** Leaves the (disposable, local) test database with an empty schema. */
 async function emptySchema(): Promise<void> {
   const client = new Client({ connectionString: getTestDatabaseUrl() });
@@ -40,7 +58,8 @@ const MIGRATION_NAMES = [
   'AddKnowledgeChunks1796688000001',
   'AddConsumedTwoFactorTokens1796840534163',
   'AddCrisisSafetyColumns1796841064880',
-  'AddKnowledgeChunkContentHash1796842809967'
+  'AddKnowledgeChunkContentHash1796842809967',
+  ...PROGRESS_MIGRATIONS
 ];
 
 const unit = (index: number): string => `[${Array.from({ length: 1536 }, (_, i) => (i === index ? 1 : 0)).join(',')}]`;
@@ -61,7 +80,7 @@ describe('Database migrations', () => {
   });
 
   it('builds the complete schema from an empty database and records the migrations', async () => {
-    for (const table of [...ENTITY_TABLES, 'knowledge_chunks', 'consumed_two_factor_tokens', 'migraciones_typeorm']) {
+    for (const table of [...ENTITY_TABLES, ...PROGRESS_TABLES, 'knowledge_chunks', 'consumed_two_factor_tokens', 'migraciones_typeorm']) {
       expect({ table, exists: await tableExists(table) }).toEqual({ table, exists: true });
     }
     expect(await appliedMigrations()).toEqual(MIGRATION_NAMES);
@@ -134,6 +153,53 @@ describe('Database migrations', () => {
         await AppDataSource.query(`DELETE FROM usuarios WHERE email = 'before@test.local'`);
         await runner.release();
       }
+    });
+  });
+
+  describe('Progress Engine migrations (F3.1)', () => {
+    it('every one can be reverted, which removes exactly what it created, and re-applied with no drift', async () => {
+      for (let i = 0; i < PROGRESS_MIGRATIONS.length; i += 1) {
+        await AppDataSource.undoLastMigration({ transaction: 'all' });
+      }
+      expect(await appliedMigrations()).toEqual(MIGRATION_NAMES.slice(0, -PROGRESS_MIGRATIONS.length));
+      for (const table of PROGRESS_TABLES) {
+        expect({ table, exists: await tableExists(table) }).toEqual({ table, exists: false });
+      }
+      // The guard function and the trigger are gone too (a re-run would otherwise fail on "already exists").
+      expect((await AppDataSource.query("SELECT COUNT(*)::int AS n FROM pg_proc WHERE proname = 'commitment_events_guard'"))[0].n).toBe(0);
+      // The schema from before the Progress Engine is intact.
+      for (const table of [...ENTITY_TABLES, 'knowledge_chunks']) {
+        expect({ table, exists: await tableExists(table) }).toEqual({ table, exists: true });
+      }
+
+      const reapplied = await AppDataSource.runMigrations({ transaction: 'all' });
+      expect(reapplied.map(migration => migration.name)).toEqual(PROGRESS_MIGRATIONS);
+      expect((await AppDataSource.driver.createSchemaBuilder().log()).upQueries).toHaveLength(0);
+    });
+
+    it('has the lookup indexes for the foreign keys and for (user, status) and (user, due date)', async () => {
+      const rows: Array<{ indexname: string }> = await AppDataSource.query(
+        "SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND tablename = ANY($1)",
+        [PROGRESS_TABLES]
+      );
+      const names = rows.map(row => row.indexname);
+      expect(names).toEqual(
+        expect.arrayContaining([
+          'IDX_commitments_usuario_status',
+          'IDX_commitments_usuario_due',
+          'IDX_commitments_goal',
+          'IDX_commitments_sesion',
+          'IDX_commitment_events_commitment_occurred',
+          'IDX_goal_milestones_goal_order',
+          'IDX_check_ins_usuario_recorded',
+          'IDX_check_ins_goal_dimension_recorded',
+          'IDX_session_insights_sesion_status',
+          'IDX_session_insights_goal',
+          'IDX_progress_snapshots_goal_at',
+          'IDX_analytics_events_usuario_at',
+          'IDX_analytics_events_name_at'
+        ])
+      );
     });
   });
 
@@ -264,7 +330,11 @@ describe('Database migrations', () => {
       await AppDataSource.query(
         `INSERT INTO usuarios (id, nombre, email, "passwordHash") VALUES (gen_random_uuid(), 'Existing', 'existing@test.local', 'x')`
       );
-      // Production today: tables built by synchronize, no migration history, no knowledge_chunks.
+      // Production today: tables built by synchronize, no migration history, no knowledge_chunks and
+      // none of the Progress Engine tables.
+      for (let i = 0; i < PROGRESS_MIGRATIONS.length; i += 1) {
+        await AppDataSource.undoLastMigration({ transaction: 'all' });
+      }
       await AppDataSource.query('DELETE FROM migraciones_typeorm');
       await AppDataSource.query('DROP TABLE knowledge_chunks');
 
@@ -273,6 +343,10 @@ describe('Database migrations', () => {
       expect(applied.map(migration => migration.name)).toEqual(MIGRATION_NAMES);
       expect((await AppDataSource.query('SELECT COUNT(*)::int AS n FROM usuarios'))[0].n).toBe(1);
       expect(await tableExists('knowledge_chunks')).toBe(true);
+      for (const table of PROGRESS_TABLES) {
+        expect({ table, exists: await tableExists(table) }).toEqual({ table, exists: true });
+        expect((await AppDataSource.query(`SELECT COUNT(*)::int AS n FROM "${table}"`))[0].n).toBe(0);
+      }
       expect((await AppDataSource.driver.createSchemaBuilder().log()).upQueries).toHaveLength(0);
     });
   });

@@ -3,21 +3,22 @@
 ## Getting Started
 
 ### What is GrowAgentAI?
-GrowAgentAI is an open-source AI coaching platform using a simplified five-step coaching journey based on the GROW framework. It provides conversational coaching powered by Claude AI, goal management, and a simplified five-step session flow. Milestone-based progress analytics are specified as a future implementation phase.
+GrowAgentAI is an open-source AI coaching platform using a simplified five-step coaching journey based on the GROW framework. It provides conversational coaching powered by a large language model (OpenAI by default; Anthropic Claude is optional), goal management, and a simplified five-step session flow. Milestone-based progress analytics are specified as a future implementation phase (see [Progress engine specification](PROGRESS_ENGINE_SPEC.md)).
 
 ### How do I get started?
-1. [Install GrowAgentAI](01_INSTALLATION.md) (10 minutes)
+1. [Install GrowAgentAI](01_INSTALLATION.md)
 2. Create an account
 3. Set a goal
 4. Start a coaching session
 5. Review your goal and coaching session
 
-**Fastest way:** [60-second Quick Start](02_QUICK_START.md)
+**Fastest way:** [Quick Start](02_QUICK_START.md)
 
 ### What are the system requirements?
-- **Development:** Docker + 4GB RAM
-- **Production:** PostgreSQL/Oracle + Node.js 18+
-- **Client:** Modern web browser or Electron desktop app
+- **Backend:** Node.js 18 or newer (CI runs Node 18 and 22), and PostgreSQL with the pgvector extension (CI runs PostgreSQL 18)
+- **AI provider:** an OpenAI API key (chat and knowledge-base search)
+- **Client:** a modern web browser; the repository also contains an Electron desktop package
+- **Docker is not required.** Production is not deployed with Docker; see [`deploy/README.md`](../deploy/README.md).
 
 ### Is it really free?
 Yes! GrowAgentAI is open-source under MIT license. You can:
@@ -26,7 +27,7 @@ Yes! GrowAgentAI is open-source under MIT license. You can:
 - Modify the code
 - Use it commercially
 
-The only cost is your hosting/infrastructure.
+Running it is not free of cost: you pay for your hosting, your database, and the usage of the AI provider you configure (OpenAI by default).
 
 ## Features & Functionality
 
@@ -37,172 +38,100 @@ GROW is a coaching framework with 4 stages:
 - **O**ptions - Explore possible solutions
 - **W**ay Forward - Commit to action
 
-GrowAgentAI guides you through all 7 substages with AI coaching.
+GrowAgentAI presents a simplified five-step journey based on GROW: **Focus, Explore, Choose, Act, Review**. It is a product adaptation, not an official five-step version of GROW. The coach tracks which step the conversation is in; see the [Five-step coaching method](COACHING_METHOD_5_STEPS.md).
 
 ### Can I use GrowAgentAI offline?
-The desktop and mobile apps support offline-first mode. You can:
-- Write messages offline
-- They sync when connection returns
-- Web version requires online connection
+No. Every coaching message goes through the backend, which calls the AI provider, so a connection is required. There is no offline mode and no mobile app.
 
 ### Does it support multiple languages?
-Yes! Both Spanish and English are fully supported:
-- 10 coaching frameworks in Spanish
-- 10 coaching frameworks in English
-- Toggle in settings
+Yes, Spanish and English:
+- The web interface is available in both (Spanish is the fallback)
+- Each user has a language setting, and the coach's system prompt exists in both languages
+- The crisis keyword check is Spanish-only (see [Compliance status](10_COMPLIANCE.md#safety-limits-to-be-aware-of))
 
 ### Can I export my data?
-Yes! You can:
-1. Export all personal data as JSON
-2. Download session transcripts
-3. Export goals and progress reports
-4. Request GDPR data portability anytime
+Not yet. There is no personal-data export and no portability request flow. What you can do today:
+1. Read your own conversation history in the app (or `GET /api/chat/:sessionId`)
+2. Delete your own goals and your own closed sessions (this also deletes the session's messages)
 
-See [Compliance Guide](10_COMPLIANCE.md) for details.
+There is no account-deletion endpoint either. See [Compliance status](10_COMPLIANCE.md) for what is and is not implemented.
 
 ## Technical Questions
 
 ### What database should I use?
-**For development:** PostgreSQL (default, free)
-**For production:** 
-- PostgreSQL (recommended, scalable)
-- Oracle (enterprise)
-- MySQL (supported)
+PostgreSQL with the pgvector extension. It is the only supported database: the schema uses `vector` columns and the migrations are PostgreSQL SQL, and the ORM is TypeORM. Production uses Neon PostgreSQL. MySQL and Oracle Database are not supported. See [Database](06_DATABASE.md).
 
-All are supported equally through Prisma ORM.
-
-### Can I use the Oracle free tier?
-Yes! GrowAgentAI works perfectly with Oracle Cloud's always-free tier:
-- 1 database (20GB storage)
-- 2 compute VMs
-- Cost: $0/month
-
-See [Deployment Guide](08_DEPLOYMENT.md) for setup.
+### Does it run on Oracle Cloud?
+The production backend runs on an Oracle Cloud VM, but the database is Neon PostgreSQL, not an Oracle database. The deployment is described in [`deploy/README.md`](../deploy/README.md).
 
 ### How do I backup my data?
-Automated daily backups included. Manual backup:
+The application does not make backups. Use your PostgreSQL provider's snapshots (the deployment runbook asks for a Neon snapshot before applying migrations) or `pg_dump`:
 
 ```bash
-# PostgreSQL
-pg_dump growagentai > backup.sql
-
-# Docker
-docker compose exec database pg_dump -U user growagentai > backup.sql
+pg_dump "$DATABASE_URL" > backup.sql
 ```
 
-### Can I deploy to [cloud provider]?
-Yes! We support:
-- ✅ AWS (ECS, Elastic Beanstalk, EC2)
-- ✅ Azure (ACI, App Service)
-- ✅ Google Cloud (Cloud Run)
-- ✅ DigitalOcean, Linode, Vultr (VPS)
-- ✅ Self-hosted (any Linux/Docker)
+Database dumps contain user conversations and personal data: keep them encrypted and outside the repository.
 
-See [Deployment Guide](08_DEPLOYMENT.md).
+### Can I deploy to [cloud provider]?
+The documented path, and the one production uses, is: a Linux VM running the backend as a systemd user unit, Caddy as HTTPS reverse proxy, Neon for PostgreSQL, and the web client on Vercel. See [`deploy/README.md`](../deploy/README.md). Other hosts are not tested or documented here; any of them would need the equivalent pieces (Node.js 18+, PostgreSQL with pgvector, an HTTPS reverse proxy).
 
 ### What's the cost to run GrowAgentAI?
-**Hosting:**
-- Free tier: AWS free tier, GCP free tier
-- Small deployment: ~$5-10/month (VPS)
-- Medium: ~$20-50/month
-- Enterprise: Custom pricing
+The cost depends on your hosting, your database and the AI provider's pricing; none of these figures is measured in this repository, so check your providers' current price lists. The backend stores an estimated cost per reply, but it is a rough, character-based estimate using fixed rates in the code, not an invoice.
 
-**API Costs:**
-- Claude API: ~$0.003 per 1K tokens
-- OpenAI Embeddings: $0.02 per 1M tokens
-
-**Typical user cost:** $0.01-0.05 per month
+To bound spend, chat messages are limited per user (by default 10 per minute and 200 per 24 hours; see `CHAT_MAX_PER_MINUTE` and `CHAT_MAX_PER_DAY`).
 
 ## Security & Privacy
 
 ### Is my data secure?
-Yes! We use:
-- TLS/SSL encryption (HTTPS)
-- JWT authentication
-- bcrypt password hashing
-- PostgreSQL encryption at rest
-- Secure API design
+The application implements:
+- HTTPS (terminated by the reverse proxy in front of the backend)
+- Session tokens (JWT, valid 24 hours) and optional two-factor authentication (TOTP)
+- Salted scrypt password hashing
+- Rate limiting, a CORS allow-list and standard security headers (Helmet)
+- Ownership checks: a user can only read or change their own sessions, chats and goals
 
-See [Security Guide](09_SECURITY.md).
+The project is **not certified or audited**, and some protections are not implemented yet (for example audit logging and application-level encryption of stored data). See [Security notes](09_SECURITY.md) and the [Security policy](../SECURITY.md).
 
-### What data do you collect?
-We only collect what's necessary:
-- Account info (name, email)
+### What data is collected?
+GrowAgentAI stores:
+- Account information: name, email, a password hash, and optionally age, gender, occupation and coaching style
 - Goals and coaching sessions
-- Coaching notes and conversations
-- Usage analytics (anonymized)
+- The full text of your conversations with the coach
+- Two-factor authentication settings
 
-**We do NOT:**
-- Sell your data
-- Share with advertisers
-- Access your account without permission
-- Retain data after deletion (30 days max)
+Your messages, name, age, gender and occupation, and your goal text are sent to the AI provider (OpenAI by default) to produce the coach's replies, and your messages are also sent to OpenAI to search the knowledge base. If Sentry error monitoring is enabled by the operator, error reports and feedback text may reach it too.
 
-See [Privacy Policy](../legal/PRIVACY_POLICY.md).
+What happens to your data in a given deployment depends on its operator, not on this repository. See [Compliance status](10_COMPLIANCE.md) for the complete list of stored data, recipients and gaps.
 
 ### How do you handle GDPR/CCPA?
-We're fully compliant:
-- ✅ GDPR (EU data protection)
-- ✅ CCPA (California privacy law)
-- ✅ Right to access your data
-- ✅ Right to delete
-- ✅ Data portability
-- ✅ Opt-out of analytics
-
-See [Compliance Guide](10_COMPLIANCE.md).
+GrowAgentAI is **not yet compliant** with GDPR or CCPA. There is no personal-data export or deletion endpoint, no consent flow, and no data-processing documentation. Do not operate it for users in those jurisdictions without them. [Compliance status](10_COMPLIANCE.md) lists what an operator would need to put in place.
 
 ## Performance & Scaling
 
 ### How many users can it handle?
-GrowAgentAI scales from 1 user to millions:
-- **1-1,000 users:** Single server ($5-20/month)
-- **1,000-100K users:** Load balancer + 3+ servers
-- **100K+ users:** Kubernetes + auto-scaling
-
-See [Architecture Guide](03_ARCHITECTURE.md#scalability-plan).
+This has not been measured; there are no load-test results. The backend runs as a single process on a single server. Rate-limit counters are kept in memory per process, so running several instances would need a shared store first. See [Architecture](03_ARCHITECTURE.md).
 
 ### What's the AI response time?
-Typical: **2-5 seconds** for Claude to generate a response
-- Depends on message length
-- Network latency
-- Claude API load
-
-Users see responses streaming in real-time.
+It depends on the model, the length of the conversation and the provider's load, and it is not measured here. Responses are **not streamed**: the reply appears when the model has finished generating it.
 
 ### Can I use a different AI model?
-The architecture is modular. You can:
-- ✅ Keep Claude (recommended)
-- ✅ Switch to OpenAI GPT-4
-- ✅ Use Anthropic Claude via API
-- ✅ Implement LLaMA locally
-- Custom implementations
-
-See [Backend Specifications](../backend/SPECIFICATIONS.md).
+Models are configured with environment variables (see `backend/.env.example` and `backend/src/config/providers.ts`):
+- OpenAI is the primary provider (`OPENAI_MODEL`), with a second OpenAI model as automatic fallback (`OPENAI_FALLBACK_MODEL`)
+- Anthropic Claude is optional: it is used only when both `ANTHROPIC_API_KEY` and `ANTHROPIC_MODEL` are set, and it is tried after the OpenAI models
+- Any other provider (for example a local model) would need a new provider class implementing the interface in `backend/src/types/providers.ts`
 
 ## Development & Contributing
 
 ### How do I contribute?
-1. Read [Contributing Guide](../CONTRIBUTING.md)
-2. Check [Issues](https://github.com/[usuario]/growagentai/issues)
-3. Fork repository
+1. Read the [Contributing Guide](../CONTRIBUTING.md)
+2. Check [Issues](https://github.com/hvilleg-dev/GrowAgentAI/issues)
+3. Fork the repository
 4. Make changes
-5. Submit PR with tests
+5. Submit a PR with tests
 6. Wait for review
 
-Contribution guidelines:
-- TypeScript for all code
-- 80%+ test coverage
-- Follow ESLint rules
-- Atomic commits
-
-### How long does development take?
-Typical timelines:
-- Simple bug fix: 30 min - 1 hour
-- Feature: 4-8 hours
-- Large feature: 1-2 weeks
-- Full implementation: 3 months
-
-See [Roadmap](13_ROADMAP.md).
+The Contributing Guide describes the code standards, tests and PR process. CI runs type checking, the tests and the build.
 
 ### Can I fork and run my own version?
 Absolutely! You can:
@@ -216,76 +145,52 @@ You must:
 - Give credit to original project
 - Share improvements (optional but appreciated)
 
-### Is there a API?
-Yes! Complete REST API with endpoints for:
-- Authentication
-- Goals CRUD
-- Sessions CRUD
-- Message streaming
-- Analytics
-- Knowledge base search
+If you deploy your own copy, review the CORS allow-list in `backend/src/createApp.ts` and the rest of the [operator checklist](09_SECURITY.md#operator-checklist).
 
-See [API Reference](04_API_REFERENCE.md).
+### Is there an API?
+Yes, a REST API with endpoints for:
+- Authentication and two-factor authentication
+- Goals (create, read, update, delete)
+- Sessions (create, read, pause/resume, close, delete)
+- Chat messages and chat history (one request, one complete response; no streaming)
+- User feedback
+
+There are no analytics or knowledge-base search endpoints. See [API Reference](04_API_REFERENCE.md).
 
 ### Can I build a mobile app?
-Yes! There are multiple ways:
-1. **React Native** - Share code with web
-2. **Flutter** - Cross-platform
-3. **Native** - Swift/Kotlin for iOS/Android
-4. **Web wrapper** - Use web version in app
-
-See [Frontend Guide](05_FRONTEND.md).
+There is no mobile app today. The repository contains a React web app and an Electron desktop package. Anyone building another client would use the REST API above; see the [Frontend Guide](05_FRONTEND.md) for how the web client is built.
 
 ## Troubleshooting
 
-### Docker won't start
-```bash
-# Check Docker is running
-docker --version
-
-# Check port conflicts
-lsof -i :3000
-
-# Rebuild containers
-docker compose down
-docker compose up -d --build
-```
+### The backend won't start
+1. Check that `backend/.env` exists (the backend only reads that file) and that `DATABASE_URL` is set
+2. With `NODE_ENV=production`, `JWT_SECRET` must be a random value of at least 32 characters, otherwise the server refuses to start
+3. Check that port 3000 is free (the backend listens on `localhost:3000`; the web dev server uses 5173)
+4. On the production server, read the logs with `journalctl --user -u growagent-backend -f` (see [`deploy/README.md`](../deploy/README.md))
 
 See [Troubleshooting Guide](12_TROUBLESHOOTING.md).
 
 ### Database connection failed
-1. Check database is running: `docker compose logs database`
-2. Wait 30 seconds for initialization
-3. Verify credentials in `.env`
-4. Run migrations: `docker compose exec backend npm run migrate`
+1. Check the database is running and `DATABASE_URL` in `backend/.env` is correct
+2. The database must have the pgvector extension
+3. A hosted database that requires TLS needs it in the connection string (for example `?sslmode=require`) or `DB_SSL=true`
+4. Pending migrations are applied at startup; to check or apply them by hand, run `npm run migrate:status` and `npm run migrate` from `backend/` (take a database backup first when the database holds real data)
 
-### Claude API returns errors
-1. Check API key is valid
-2. Monitor token usage
-3. Check API status at console.anthropic.com
-4. Rate limiting? Add delays
+### Chat returns errors
+- **429 (`RATE_LIMIT_ERROR`)**: you hit one of the app's own rate limits; wait and retry
+- **502 (`PROVIDER_ERROR`)** or **500**: the AI provider failed or none is configured. Check `OPENAI_API_KEY` and `OPENAI_MODEL`, and your provider's status page. The backend tries the fallback model automatically
+- **403 (`CRISIS_DETECTED_ERROR`)**: the message matched the built-in crisis keyword list and was not processed
+- **409 (`SESSION_CLOSED`)**: the session is closed or its 45-minute window has expired; start a new one
 
 See [Troubleshooting Guide](12_TROUBLESHOOTING.md).
 
 ## Roadmap & Future
 
 ### What's coming next?
-**Q1 2026:**
-- Video coaching (Zoom integration)
-- Advanced analytics dashboard
-- Progress visualization
-
-**Q2 2026:**
-- Team coaching features
-- Organizational dashboard
-- Integration marketplace
-
-See full [Roadmap](13_ROADMAP.md).
+Planned work is tracked in the [Roadmap](13_ROADMAP.md). Items there are plans, not shipped features and not commitments; check the code and the [changelog](../CHANGELOG.md) for what exists. The milestone-based progress engine is a specification only ([PROGRESS_ENGINE_SPEC.md](PROGRESS_ENGINE_SPEC.md)).
 
 ### Can I request features?
-Yes! Open a [Feature Request](https://github.com/[usuario]/growagentai/issues/new?template=feature_request.md) on GitHub.
-
-Top requests are prioritized!
+Yes! Open a [Feature Request](https://github.com/hvilleg-dev/GrowAgentAI/issues/new?template=feature_request.md) on GitHub.
 
 ## Support & Community
 
@@ -293,7 +198,7 @@ Top requests are prioritized!
 1. **Documentation:** [Start Here](00_START_HERE.md)
 2. **Troubleshooting:** [Common Issues](12_TROUBLESHOOTING.md)
 3. **Discord:** [Join Community](https://discord.gg/growagentai)
-4. **GitHub Issues:** [Report Bug](https://github.com/[usuario]/growagentai/issues)
+4. **GitHub Issues:** [Report Bug](https://github.com/hvilleg-dev/GrowAgentAI/issues)
 5. **Email:** support@growagentai.com (placeholder)
 
 ### How do I report security issues?
@@ -304,16 +209,15 @@ See [Security Policy](../SECURITY.md) for:
 - Email address
 - Responsible disclosure
 
-### Is there a company behind this?
-GrowAgentAI is a community-driven open-source project. There's no company, just passionate contributors!
+### Who is behind this?
+GrowAgentAI is an open-source project hosted on GitHub. See the repository and the [Contributing Guide](../CONTRIBUTING.md).
 
 ### How can I support the project?
-- ⭐ Star on GitHub
-- 🐛 Report bugs
-- 💬 Join Discord
-- 💻 Contribute code
-- 📢 Spread the word
-- 💰 Sponsor development (coming soon)
+- Star on GitHub
+- Report bugs
+- Join Discord
+- Contribute code
+- Spread the word
 
 ---
 

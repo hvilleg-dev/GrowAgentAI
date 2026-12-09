@@ -24,7 +24,8 @@
     "migrate:revert": "ts-node -P tsconfig.json -r tsconfig-paths/register src/scripts/migrate.ts revert",
     "seed": "node dist/database/seeds.js",
     "hash-legacy-passwords": "ts-node -P tsconfig.json -r tsconfig-paths/register src/scripts/hashLegacyPasswords.ts",
-    "seed:kb": "ts-node -P tsconfig.json -r tsconfig-paths/register src/scripts/seedKnowledgeBase.ts"
+    "seed:kb": "ts-node -P tsconfig.json -r tsconfig-paths/register src/scripts/seedKnowledgeBase.ts",
+    "safety:validate": "ts-node -P tsconfig.dev.json scripts/validateCrisisClassifier.ts"
   },
   "keywords": [
     "coaching",
