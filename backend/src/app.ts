@@ -18,6 +18,7 @@ import { CrisisDetector } from '@/services/CrisisDetector';
 import { createCrisisDetector } from '@/services/crisis/factory';
 import { buildClassifierConfig, buildProviderConfigs } from '@/config/providers';
 import { createApp } from '@/createApp';
+import { BudgetService } from '@/services/cost/BudgetService';
 import { assertAuthConfig } from '@/middleware/auth.middleware';
 import logger from '@/utils/logger';
 
@@ -49,7 +50,10 @@ async function start() {
       throw error;
     }
 
-    const app = createApp({ providerRouter, crisisDetector, port: PORT });
+    // Monthly AI budget: fed with the usage of every call, including the safety classifier's.
+    const budget = new BudgetService();
+    providerRouter.onUsage(event => budget.record(event));
+    const app = createApp({ providerRouter, crisisDetector, port: PORT, budget });
 
     // Run HTTP only - Caddy reverse proxy handles HTTPS
     const server = app.listen(PORT, 'localhost', () => {

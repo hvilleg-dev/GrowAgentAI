@@ -1,9 +1,11 @@
 import { Request, Response, NextFunction } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import { ProviderRouter } from '@/services/ProviderRouter';
+import type { LLMResponse } from '@/types/providers';
 import { CrisisDetector } from '@/services/CrisisDetector';
+import { BudgetService, degradedOptions, getDegradedInstruction, parseDegradedCap } from '@/services/cost/BudgetService';
 import { AppDataSource } from '@/database/db';
-import { Mensaje, Usuario, Goal, Sesion, AlertaCrisis } from '@/database/entities';
+import { Mensaje, Usuario, Goal, Sesion, AlertaCrisis, CostePorProveedor } from '@/database/entities';
 import { NotFoundError } from '@/errors/AppError';
 import { getSystemPrompt } from '@/utils/knowledgeBase';
 import { searchKnowledge } from '@/utils/knowledgeSearch';
@@ -23,7 +25,8 @@ const HISTORY_MESSAGE_LIMIT = 20;
 export class ChatController {
   constructor(
     private router: ProviderRouter,
-    private crisisDetector: CrisisDetector
+    private crisisDetector: CrisisDetector,
+    private budget: BudgetService = new BudgetService()
   ) {}
 
   async chat(req: Request, res: Response, next: NextFunction): Promise<void> {
@@ -213,10 +216,21 @@ ${usuario.ocupacion ? `- Ocupación: ${usuario.ocupacion}` : ''}
         logger.info('crisis_distress', { sessionId, layer: crisis.layer, indicator: crisis.indicator, classifier: crisis.classifier });
       }
       const supportiveContext = needsSupportiveTone ? `\n${getSupportiveInstruction(toSafetyLanguage(usuario.idioma))}` : '';
-      const userContext = `${kbSystemPrompt}${processContext}${goalContext}${knowledgeContext}${supportiveContext}`;
+      // Monthly AI budget: when it is used up the coach keeps answering, in saving mode (no reasoning, short answers).
+      const budget = await this.budget.status();
+      const saving = budget.state === 'exceeded';
+      const savingContext = saving ? `
+${getDegradedInstruction(toSafetyLanguage(usuario.idioma))}` : '';
+      const userContext = `${kbSystemPrompt}${processContext}${goalContext}${knowledgeContext}${supportiveContext}${savingContext}`;
 
       // Get AI response with full conversation history
-      const response = await this.router.route(message, userContext, undefined, history);
+      const response = await this.router.route(
+        message,
+        userContext,
+        undefined,
+        history,
+        saving ? degradedOptions(parseDegradedCap()) : undefined
+      );
 
       // Extract private phase metadata and persist it using the existing DB enum.
       // This keeps old sessions and PostgreSQL enum values backward-compatible.
@@ -260,9 +274,11 @@ ${usuario.ocupacion ? `- Ocupación: ${usuario.ocupacion}` : ''}
       coachMessage.proveedor = response.provider;
       coachMessage.tokensEntrada = response.tokens.input;
       coachMessage.tokensSalida = response.tokens.output;
-      coachMessage.costo = response.cost;
+      // Real usage as the provider reported it; no cost (null) when the model has no listed price.
+      coachMessage.costo = response.cost ?? undefined;
       coachMessage.criadoEn = new Date();
       await mensajeRepo.save(coachMessage);
+      await this.recordCost(sessionId, response);
 
       const latency = Date.now() - startTime;
 
@@ -283,6 +299,24 @@ ${usuario.ocupacion ? `- Ocupación: ${usuario.ocupacion}` : ''}
       });
     } catch (error) {
       next(error);
+    }
+  }
+
+  /** One `costes_por_proveedor` row per answer. A failure here is logged and never affects the reply. */
+  private async recordCost(sessionId: string, response: LLMResponse): Promise<void> {
+    try {
+      const row = new CostePorProveedor();
+      row.id = uuidv4();
+      row.sesionId = sessionId;
+      row.proveedor = response.family ?? (response.provider.startsWith('claude') ? 'claude' : 'openai');
+      row.modelo = response.model;
+      row.costeTotalUSD = response.cost;
+      row.tokensEntrada = response.tokens.input;
+      row.tokensSalida = response.tokens.output;
+      row.tokensCacheados = response.tokens.cached ?? 0;
+      await AppDataSource.getRepository(CostePorProveedor).save(row);
+    } catch (error) {
+      logger.error('cost_record_failed', { sessionId, error: (error as Error)?.name });
     }
   }
 

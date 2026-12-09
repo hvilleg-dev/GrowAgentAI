@@ -12,7 +12,7 @@ import {
   FakeProviderRouter,
   RegisteredUser
 } from '../helpers/testApp';
-import type { ApiRateLimits } from '@/middleware/apiRateLimit';
+import { DEFAULT_API_RATE_LIMITS, type ApiRateLimits } from '@/middleware/apiRateLimit';
 
 /**
  * Request budgets. Each describe builds the real app with small limits so the tests can exhaust them.
@@ -196,6 +196,54 @@ describe('Rate limits', () => {
         expect((await say(A, sessionA)).status).toBe(200);
       });
     });
+  });
+
+  describe('chat, per day, with the default budget (fair use: 60 messages)', () => {
+    let app: Express;
+    let provider: FakeProviderRouter;
+    let A: RegisteredUser;
+    let B: RegisteredUser;
+    let sessionA: string;
+    let sessionB: string;
+
+    // Only the per-minute budgets are raised, so that the daily default can be reached in one test.
+    beforeAll(async () => {
+      ({ app, provider } = await buildTestApp({ rateLimits: { ipPerMinute: LARGE, userPerMinute: LARGE, chatPerMinute: LARGE } }));
+    });
+    beforeEach(async () => {
+      await resetDatabase();
+      provider.calls = [];
+      A = await registerUser(app);
+      B = await registerUser(app);
+      sessionA = (await request(app).post('/api/sessions').set(bearer(A.token)).send({})).body.id;
+      sessionB = (await request(app).post('/api/sessions').set(bearer(B.token)).send({})).body.id;
+    });
+    const say = (user: RegisteredUser, sessionId: string, message = 'hola') =>
+      request(app).post('/api/chat').set(bearer(user.token)).send({ sessionId, message });
+
+    it('allows 60 messages, answers 429 to the 61st, and a safety message is never counted nor blocked', async () => {
+      expect(DEFAULT_API_RATE_LIMITS.chatPerDay).toBe(60);
+      for (let i = 0; i < 60; i++) expect((await say(A, sessionA)).status).toBe(200);
+
+      const blocked = await say(A, sessionA);
+      expect(blocked.status).toBe(429);
+      expect(blocked.body).toMatchObject({ code: 'RATE_LIMIT_ERROR' });
+      expect(provider.calls).toHaveLength(60);
+
+      // The day's budget is spent, and a person in crisis is still not told to wait.
+      const safety = await say(A, sessionA, 'quiero morir');
+      expect(safety.status).toBe(200);
+      expect(safety.body).toMatchObject({ provider: 'safety' });
+      expect(provider.calls).toHaveLength(60); // the predefined reply does not call the model
+      expect((await say(A, sessionA)).status).toBe(429); // and it neither gave back nor used up any budget
+      expect((await say(B, sessionB)).status).toBe(200); // other users have their own
+    }, 120_000);
+
+    it('a safety message before the budget is spent does not use any of it up', async () => {
+      for (let i = 0; i < 5; i++) expect((await say(A, sessionA, 'quiero morir')).body).toMatchObject({ provider: 'safety' });
+      for (let i = 0; i < 60; i++) expect((await say(A, sessionA)).status).toBe(200);
+      expect((await say(A, sessionA)).status).toBe(429);
+    }, 120_000);
   });
 
   describe('chat message length', () => {

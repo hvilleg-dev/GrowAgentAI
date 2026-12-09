@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "currency": "USD",
+  "unit": "per_million_tokens",
+  "updatedAt": "2026-12-09",
+  "notes": "Only models listed here have a known price. A model that is not listed is recorded with its tokens and a null cost: prices are never guessed. Edit this file (and bump version/updatedAt) when a provider changes its prices or a model is added.",
+  "models": {
+    "gpt-6-luna": {
+      "input": 0.10,
+      "cachedInput": 0.01,
+      "output": 0.50,
+      "source": "OpenAI price list for gpt-6-luna, as given by the project owner",
+      "verifiedAt": "2026-12-09"
+    }
+  }
+}

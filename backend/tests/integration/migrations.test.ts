@@ -3,6 +3,7 @@ import { AppDataSource, initializeDatabase, closeDatabase } from '@/database/db'
 import { AddConsumedTwoFactorTokens1796840534163 } from '@/database/migrations/1796840534163-AddConsumedTwoFactorTokens';
 import { AddCrisisSafetyColumns1796841064880 } from '@/database/migrations/1796841064880-AddCrisisSafetyColumns';
 import { AddKnowledgeChunkContentHash1796842809967 } from '@/database/migrations/1796842809967-AddKnowledgeChunkContentHash';
+import { AddCostAccountingColumns1796849448363 } from '@/database/migrations/1796849448363-AddCostAccountingColumns';
 import { getTestDatabaseUrl } from '../setup/testDatabase';
 
 const ENTITY_TABLES = [
@@ -53,13 +54,19 @@ const tableExists = async (name: string): Promise<boolean> =>
 const appliedMigrations = async (): Promise<string[]> =>
   (await AppDataSource.query('SELECT name FROM migraciones_typeorm ORDER BY id')).map((row: { name: string }) => row.name);
 
+/** Migrations whose timestamp is later than the Progress Engine ones: they are applied after them. */
+const AFTER_PROGRESS = ['AddCostAccountingColumns1796849448363'];
+/** How many migrations have to be reverted to take the schema back to the state before the Progress Engine. */
+const REVERT_TO_BEFORE_PROGRESS = PROGRESS_MIGRATIONS.length + AFTER_PROGRESS.length;
+
 const MIGRATION_NAMES = [
   'Baseline1796688000000',
   'AddKnowledgeChunks1796688000001',
   'AddConsumedTwoFactorTokens1796840534163',
   'AddCrisisSafetyColumns1796841064880',
   'AddKnowledgeChunkContentHash1796842809967',
-  ...PROGRESS_MIGRATIONS
+  ...PROGRESS_MIGRATIONS,
+  ...AFTER_PROGRESS
 ];
 
 const unit = (index: number): string => `[${Array.from({ length: 1536 }, (_, i) => (i === index ? 1 : 0)).join(',')}]`;
@@ -156,12 +163,66 @@ describe('Database migrations', () => {
     });
   });
 
+  describe('AddCostAccountingColumns (real cost accounting)', () => {
+    const costColumns = async () =>
+      AppDataSource.query(
+        `SELECT column_name, is_nullable, column_default FROM information_schema.columns
+         WHERE table_name = 'costes_por_proveedor' AND column_name IN ('costeTotalUSD', 'modelo', 'tokensCacheados')
+         ORDER BY column_name`
+      );
+
+    it('lets the cost be empty, and adds the model and the cached-token count', async () => {
+      expect(await costColumns()).toEqual([
+        { column_name: 'costeTotalUSD', is_nullable: 'YES', column_default: null },
+        { column_name: 'modelo', is_nullable: 'YES', column_default: null },
+        { column_name: 'tokensCacheados', is_nullable: 'NO', column_default: '0' }
+      ]);
+    });
+
+    it('has a working down (rows without a cost become 0), and up restores the exact schema the entities describe', async () => {
+      const runner = AppDataSource.createQueryRunner();
+      const ids: { userId?: string; sessionId?: string } = {};
+      try {
+        [{ id: ids.userId }] = await AppDataSource.query(
+          `INSERT INTO usuarios (id, nombre, email, "passwordHash") VALUES (gen_random_uuid(), 'Cost', 'cost-mig@test.local', 'x') RETURNING id`
+        );
+        [{ id: ids.sessionId }] = await AppDataSource.query(
+          `INSERT INTO sesiones (id, "usuarioId") VALUES (gen_random_uuid(), $1) RETURNING id`,
+          [ids.userId]
+        );
+        await AppDataSource.query(
+          `INSERT INTO costes_por_proveedor (id, "sesionId", proveedor, "costeTotalUSD", "tokensEntrada", "tokensSalida", modelo)
+           VALUES (gen_random_uuid(), $1, 'openai', NULL, 10, 5, 'some-unpriced-model')`,
+          [ids.sessionId]
+        );
+
+        await new AddCostAccountingColumns1796849448363().down(runner);
+        expect(await costColumns()).toEqual([{ column_name: 'costeTotalUSD', is_nullable: 'NO', column_default: null }]);
+        const [afterDown] = await AppDataSource.query('SELECT "costeTotalUSD" FROM costes_por_proveedor WHERE "sesionId" = $1', [ids.sessionId]);
+        expect(Number(afterDown.costeTotalUSD)).toBe(0);
+
+        await new AddCostAccountingColumns1796849448363().up(runner);
+        expect(await costColumns()).toHaveLength(3);
+        expect((await AppDataSource.driver.createSchemaBuilder().log()).upQueries).toHaveLength(0);
+
+        // Running up again is harmless.
+        await new AddCostAccountingColumns1796849448363().up(runner);
+        expect(await costColumns()).toHaveLength(3);
+      } finally {
+        await AppDataSource.query('DELETE FROM costes_por_proveedor WHERE "sesionId" = $1', [ids.sessionId ?? null]);
+        await AppDataSource.query('DELETE FROM sesiones WHERE id = $1', [ids.sessionId ?? null]);
+        await AppDataSource.query('DELETE FROM usuarios WHERE id = $1', [ids.userId ?? null]);
+        await runner.release();
+      }
+    });
+  });
+
   describe('Progress Engine migrations (F3.1)', () => {
     it('every one can be reverted, which removes exactly what it created, and re-applied with no drift', async () => {
-      for (let i = 0; i < PROGRESS_MIGRATIONS.length; i += 1) {
+      for (let i = 0; i < REVERT_TO_BEFORE_PROGRESS; i += 1) {
         await AppDataSource.undoLastMigration({ transaction: 'all' });
       }
-      expect(await appliedMigrations()).toEqual(MIGRATION_NAMES.slice(0, -PROGRESS_MIGRATIONS.length));
+      expect(await appliedMigrations()).toEqual(MIGRATION_NAMES.slice(0, -REVERT_TO_BEFORE_PROGRESS));
       for (const table of PROGRESS_TABLES) {
         expect({ table, exists: await tableExists(table) }).toEqual({ table, exists: false });
       }
@@ -173,7 +234,7 @@ describe('Database migrations', () => {
       }
 
       const reapplied = await AppDataSource.runMigrations({ transaction: 'all' });
-      expect(reapplied.map(migration => migration.name)).toEqual(PROGRESS_MIGRATIONS);
+      expect(reapplied.map(migration => migration.name)).toEqual([...PROGRESS_MIGRATIONS, ...AFTER_PROGRESS]);
       expect((await AppDataSource.driver.createSchemaBuilder().log()).upQueries).toHaveLength(0);
     });
 
@@ -332,7 +393,7 @@ describe('Database migrations', () => {
       );
       // Production today: tables built by synchronize, no migration history, no knowledge_chunks and
       // none of the Progress Engine tables.
-      for (let i = 0; i < PROGRESS_MIGRATIONS.length; i += 1) {
+      for (let i = 0; i < REVERT_TO_BEFORE_PROGRESS; i += 1) {
         await AppDataSource.undoLastMigration({ transaction: 'all' });
       }
       await AppDataSource.query('DELETE FROM migraciones_typeorm');

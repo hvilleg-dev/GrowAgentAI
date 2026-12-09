@@ -150,19 +150,20 @@ export function validateSafetyConfig(config: SafetyConfig): void {
   if (!config.classifierPrompt?.trim()) fail('the classifier prompt is empty');
 }
 
-function resolveConfigDir(): string {
+/** Directory with the versioned files of `backend/config/` (also used by the pricing file). */
+export function resolveConfigDir(requiredFile = 'safety_resources.json'): string {
   const candidates = [
     process.env.SAFETY_CONFIG_PATH,
     path.resolve(APP_ROOT, '..', 'config'),
     path.resolve(process.cwd(), 'config'),
     path.resolve(process.cwd(), 'backend/config')
   ].filter((candidate): candidate is string => Boolean(candidate));
-  const found = candidates.find(candidate => fs.existsSync(path.join(candidate, 'safety_resources.json')));
+  const found = candidates.find(candidate => fs.existsSync(path.join(candidate, requiredFile)));
   if (!found) fail(`config directory not found (looked in: ${candidates.join(', ')})`);
   return found;
 }
 
-function readJson<T>(dir: string, file: string): T {
+export function readJson<T>(dir: string, file: string): T {
   try {
     return JSON.parse(fs.readFileSync(path.join(dir, file), 'utf-8')) as T;
   } catch (error) {

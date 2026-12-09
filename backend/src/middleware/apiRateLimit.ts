@@ -2,6 +2,9 @@ import rateLimit, { MemoryStore } from 'express-rate-limit';
 import type { Request, RequestHandler, Response } from 'express';
 import { RateLimitError } from '@/errors/AppError';
 import type { AuthRequest } from '@/middleware/auth.middleware';
+import { runRegexLayer } from '@/services/crisis/regexLayer';
+import { isBlockingLevel } from '@/services/crisis/types';
+import { MAX_CHAT_MESSAGE_LENGTH } from '@/utils/validators';
 
 /**
  * Request budgets for the API (the login/registration attempt limits live in `rateLimit.ts`).
@@ -9,7 +12,13 @@ import type { AuthRequest } from '@/middleware/auth.middleware';
  * - ipPerMinute:   every request of one client address, authenticated or not (floods).
  * - userPerMinute: every authenticated request of one user, across sessions, chat, goals and feedback.
  * - chatPerMinute: messages one user can send to the coach per minute. Each one calls the model.
- * - chatPerDay:    messages one user can send in 24 hours (counts only requests that were accepted).
+ * - chatPerDay:    messages one user can send in 24 hours (counts only requests that were accepted). The default is a
+ *                  fair-use budget of 60; CHAT_MAX_PER_DAY changes it.
+ *
+ * The two chat budgets exist because each message calls the model. A message that the pattern layer of the
+ * safety protocol recognises as RISK or IMMINENT is answered with a predefined reply and never calls the
+ * model, so it is not counted by them: a person in crisis is never told to wait. The per-IP and per-user
+ * per-minute budgets still apply to every request.
  *
  * Counters live in this process only, which fits the single-instance deployment; a restart clears
  * them. If the backend is ever scaled out, give each limiter a shared store.
@@ -25,7 +34,7 @@ export const DEFAULT_API_RATE_LIMITS: ApiRateLimits = {
   ipPerMinute: 300,
   userPerMinute: 120,
   chatPerMinute: 10,
-  chatPerDay: 200
+  chatPerDay: 60
 };
 
 const ENV_NAMES: Record<keyof ApiRateLimits, string> = {
@@ -77,6 +86,13 @@ function tooManyRequests(_req: Request, res: Response): void {
   res.status(error.statusCode).json({ error: error.message, code: error.code, retryAfter });
 }
 
+/** True when the message is an explicit RISK / IMMINENT phrase (deterministic, no model, no I/O). */
+export function isSafetyMessage(req: Request): boolean {
+  const message = (req.body as { message?: unknown } | undefined)?.message;
+  if (typeof message !== 'string' || message.length === 0) return false;
+  return isBlockingLevel(runRegexLayer(message.slice(0, MAX_CHAT_MESSAGE_LENGTH)).explicitLevel);
+}
+
 function limiter(options: { windowMs: number; limit: number; key?: (req: Request) => string; skip?: (req: Request) => boolean; skipFailedRequests?: boolean }): RequestHandler {
   const store = new MemoryStore();
   stores.add(store);
@@ -107,7 +123,7 @@ export function createApiRateLimiters(limits: ApiRateLimits): ApiRateLimiters {
       skip: req => req.path === '/health'
     }),
     user: limiter({ windowMs: MINUTE, limit: limits.userPerMinute, key: userKey }),
-    chatPerMinute: limiter({ windowMs: MINUTE, limit: limits.chatPerMinute, key: userKey }),
-    chatPerDay: limiter({ windowMs: DAY, limit: limits.chatPerDay, key: userKey, skipFailedRequests: true })
+    chatPerMinute: limiter({ windowMs: MINUTE, limit: limits.chatPerMinute, key: userKey, skip: isSafetyMessage }),
+    chatPerDay: limiter({ windowMs: DAY, limit: limits.chatPerDay, key: userKey, skip: isSafetyMessage, skipFailedRequests: true })
   };
 }

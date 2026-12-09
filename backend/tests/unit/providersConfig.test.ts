@@ -1,4 +1,4 @@
-import { buildProviderConfigs } from '@/config/providers';
+import { buildClassifierConfig, buildProviderConfigs } from '@/config/providers';
 
 describe('buildProviderConfigs (hotfix gpt-6-luna, decision D3)', () => {
   const base = { OPENAI_API_KEY: 'sk-test' } as NodeJS.ProcessEnv;
@@ -47,5 +47,60 @@ describe('buildProviderConfigs (hotfix gpt-6-luna, decision D3)', () => {
   it('ignores a non-numeric token limit', () => {
     const [primary] = buildProviderConfigs({ ...base, OPENAI_MAX_COMPLETION_TOKENS: 'abc' });
     expect(primary.maxCompletionTokens).toBe(2048);
+  });
+});
+
+describe('LLM_* names (new) and OPENAI_* names (kept)', () => {
+  const base = { OPENAI_API_KEY: 'sk-test' } as NodeJS.ProcessEnv;
+
+  it('the new names take precedence over the old ones', () => {
+    const [primary, fallback] = buildProviderConfigs({
+      ...base,
+      OPENAI_MODEL: 'old-model',
+      OPENAI_REASONING_EFFORT: 'low',
+      OPENAI_FALLBACK_MODEL: 'old-fallback',
+      LLM_MODEL_CHAT: 'new-model',
+      LLM_REASONING_EFFORT_CHAT: 'medium',
+      LLM_MODEL_FALLBACK: 'new-fallback'
+    });
+    expect(primary).toMatchObject({ model: 'new-model', reasoningEffort: 'medium' });
+    expect(fallback).toMatchObject({ model: 'new-fallback' });
+  });
+
+  it('the old names keep working when the new ones are absent', () => {
+    const [primary, fallback] = buildProviderConfigs({ ...base, OPENAI_MODEL: 'old-model', OPENAI_REASONING_EFFORT: 'low', OPENAI_FALLBACK_MODEL: 'old-fallback' });
+    expect(primary).toMatchObject({ model: 'old-model', reasoningEffort: 'low' });
+    expect(fallback).toMatchObject({ model: 'old-fallback' });
+  });
+
+  it('an empty LLM_MODEL_FALLBACK disables the fallback, as the old name does', () => {
+    expect(buildProviderConfigs({ ...base, LLM_MODEL_FALLBACK: '' }).map(p => p.id)).toEqual(['openai']);
+    expect(buildProviderConfigs({ ...base, OPENAI_FALLBACK_MODEL: 'old', LLM_MODEL_FALLBACK: '' }).map(p => p.id)).toEqual(['openai']);
+  });
+
+  it('classifier names keep their defaults', () => {
+    expect(buildClassifierConfig(base)).toMatchObject({ model: 'gpt-6-luna', reasoningEffort: 'low' });
+    expect(buildClassifierConfig({ ...base, LLM_MODEL_CLASSIFIER: 'c', LLM_REASONING_EFFORT_CLASSIFIER: 'none' })).toMatchObject({ model: 'c', reasoningEffort: 'none' });
+  });
+});
+
+describe('LLM_PROVIDER_ORDER', () => {
+  const base = { OPENAI_API_KEY: 'sk-test', ANTHROPIC_API_KEY: 'k', ANTHROPIC_MODEL: 'claude-x' } as NodeJS.ProcessEnv;
+
+  it('keeps the default order when unset', () => {
+    expect(buildProviderConfigs(base).map(p => p.id || p.provider)).toEqual(['openai', 'openai-fallback', 'claude']);
+  });
+
+  it('uses only the listed providers, in the listed order', () => {
+    expect(buildProviderConfigs({ ...base, LLM_PROVIDER_ORDER: 'claude, openai' }).map(p => p.id || p.provider)).toEqual(['claude', 'openai']);
+  });
+
+  it('ignores unknown or unavailable ids, and repeated ones', () => {
+    expect(buildProviderConfigs({ ...base, LLM_PROVIDER_ORDER: 'gemini,openai,openai' }).map(p => p.id || p.provider)).toEqual(['openai']);
+  });
+
+  it('keeps the default order when nothing valid is listed, instead of leaving the chat without a model', () => {
+    expect(buildProviderConfigs({ ...base, LLM_PROVIDER_ORDER: 'gemini' }).map(p => p.id || p.provider)).toEqual(['openai', 'openai-fallback', 'claude']);
+    expect(buildProviderConfigs({ OPENAI_API_KEY: 'k', LLM_PROVIDER_ORDER: 'claude' } as NodeJS.ProcessEnv).map(p => p.id)).toEqual(['openai', 'openai-fallback']);
   });
 });
