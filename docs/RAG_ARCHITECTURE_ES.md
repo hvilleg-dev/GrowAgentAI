@@ -6,7 +6,7 @@ GrowAgentAI distingue tres elementos que no deben confundirse:
 
 1. **Corpus fuente/referencial**: `.internal/base_conocimientos/{es,en}`. Contiene los documentos de coaching usados para conocer el dominio del sistema y como entrada de una eventual ingestión manual. No se monta como volumen en el backend y se excluye del contexto de build Docker mediante `.dockerignore`.
 2. **Prompts de sistema runtime**: `backend/base_conocimientos/system_prompt_es.md` y `system_prompt_en.md`. Son instrucciones base pequeñas que `getSystemPrompt()` carga desde el filesystem de la aplicación (con fallback a prompts embebidos). No representan el índice vectorial.
-3. **Índice RAG runtime**: tabla `knowledge_chunks` en PostgreSQL con extensión/tipo `vector` de pgvector. Aquí se almacenan los fragmentos y sus embeddings, y desde aquí se recupera el conocimiento durante las conversaciones.
+3. **Índice RAG runtime**: tabla `knowledge_chunks` en PostgreSQL con extensión/tipo `vector` de pgvector. Aquí se almacenan los fragmentos y sus embeddings, y desde aquí se recupera el conocimiento durante las conversaciones. La tabla la crea la migración `AddKnowledgeChunks` (vacía); `seed:kb` solo la rellena y falla con un mensaje claro si la tabla no existe. Si la tabla está vacía, la búsqueda devuelve cero fragmentos y el coach responde sin contexto de conocimiento.
 
 ## Flujo de consulta en ejecución
 

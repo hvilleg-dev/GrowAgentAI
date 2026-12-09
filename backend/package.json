@@ -18,8 +18,9 @@
     "lint:fix": "eslint src --ext .ts --fix",
     "format": "prettier --write \"src/**/*.ts\"",
     "typecheck": "tsc --noEmit",
-    "migrate": "typeorm migration:run -d dist/database/db.js",
-    "migrate:revert": "typeorm migration:revert -d dist/database/db.js",
+    "migrate": "ts-node -P tsconfig.json -r tsconfig-paths/register src/scripts/migrate.ts run",
+    "migrate:status": "ts-node -P tsconfig.json -r tsconfig-paths/register src/scripts/migrate.ts status",
+    "migrate:revert": "ts-node -P tsconfig.json -r tsconfig-paths/register src/scripts/migrate.ts revert",
     "seed": "node dist/database/seeds.js",
     "hash-legacy-passwords": "ts-node -P tsconfig.json -r tsconfig-paths/register src/scripts/hashLegacyPasswords.ts",
     "seed:kb": "ts-node -P tsconfig.json -r tsconfig-paths/register src/scripts/seedKnowledgeBase.ts"

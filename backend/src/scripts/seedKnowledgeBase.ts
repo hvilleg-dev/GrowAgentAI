@@ -210,10 +210,11 @@ async function saveChunks(chunks: Chunk[]) {
 // Main
 async function main() {
   try {
-    // Create table
-    console.log('🗄️  Creating knowledge_chunks table...');
-    const sql = fs.readFileSync(path.join(__dirname, '../../knowledgeBase.sql'), 'utf-8');
-    await pool.query(sql);
+    // The table is created by a migration (AddKnowledgeChunks), not by this script.
+    const { rows: [{ present }] } = await pool.query("SELECT to_regclass('knowledge_chunks') IS NOT NULL AS present");
+    if (!present) {
+      throw new Error('Table knowledge_chunks does not exist. Run `npm run migrate` first.');
+    }
 
     // Read and process files
     const files = readKBFiles();

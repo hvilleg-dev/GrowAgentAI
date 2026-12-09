@@ -69,7 +69,10 @@ export class Sesion {
   })
   status: 'ACTIVE' | 'PAUSED' | 'CLOSED';
 
-  @Column({ default: () => "NOW() + interval '45 minutes'" })
+  // Same meaning as NOW() + interval '45 minutes'. Written in the form TypeORM compares
+  // against (it strips the "::interval" cast PostgreSQL stores), so the schema-drift check in
+  // tests/integration/migrations.test.ts sees no difference. The database default is unchanged.
+  @Column({ default: () => "(now() + '00:45:00')" })
   expiresAt: Date;
 
   @Column({ nullable: true })
