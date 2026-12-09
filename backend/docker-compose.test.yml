@@ -1,0 +1,22 @@
+# Disposable Postgres (with pgvector) for the integration tests.
+#   npm run test:db:up      # start (data lives in memory only)
+#   npm run test:integration
+#   npm run test:db:down
+# Listens on 127.0.0.1 only. The test harness refuses any non-local host or any
+# database name that does not end in "_test" (see tests/setup/testDatabase.ts).
+services:
+  postgres-test:
+    image: pgvector/pgvector:pg16
+    container_name: growagentai-test-pg
+    environment:
+      POSTGRES_PASSWORD: test
+      POSTGRES_DB: growagentai_test
+    ports:
+      - "127.0.0.1:55432:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d growagentai_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
