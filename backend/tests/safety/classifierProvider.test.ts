@@ -78,7 +78,7 @@ describe('ProviderRouter.classify', () => {
 
     const result = await router.classify(request);
 
-    expect(result).toEqual({ content: '{"level":"NONE","category":"none"}', model: 'gpt-6-luna-2026' });
+    expect(result).toEqual({ content: '{"level":"NONE","category":"none"}', model: 'gpt-6-luna-2026', usage: null }); // this mock reports no usage
     const params = mockCreate.mock.calls[0][0];
     expect(params.model).toBe('gpt-6-luna');
     expect(params.reasoning_effort).toBe('low');
