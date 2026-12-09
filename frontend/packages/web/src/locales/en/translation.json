@@ -219,7 +219,8 @@
     "lowRisk": "Low Risk",
     "mediumRisk": "Medium Risk",
     "highRisk": "High Risk",
-    "criticalRisk": "Critical Risk"
+    "criticalRisk": "Critical Risk",
+    "noRisk": "No risk"
   },
   "instructions": {
     "title": "Instructions",
@@ -287,6 +288,36 @@
     },
     "REVIEW": {
       "label": "Review"
+    }
+  },
+  "safety": {
+    "imminent": {
+      "title": "Your safety matters most right now",
+      "body": "If you are in immediate danger, call emergency services now or ask someone close to stay with you."
+    },
+    "risk": {
+      "title": "You don't have to go through this alone",
+      "body": "There are people ready to listen to you right now. You can reach them for free and in confidence."
+    },
+    "emergencyHeading": "Emergency",
+    "linesHeading": "Help lines",
+    "hours": "Available: {{hours}}",
+    "textTo": "By text message: send \"{{keyword}}\" to {{number}}",
+    "chat": "Online chat",
+    "directoryLead": "More help lines around the world:",
+    "contactEmergency": "Call your local emergency number."
+  },
+  "country": {
+    "label": "Country",
+    "optional": "(optional)",
+    "help": "Only used to show you the help lines for your country if you ever need them.",
+    "other": "Other / prefer not to say",
+    "names": {
+      "PE": "Peru",
+      "MX": "Mexico",
+      "CL": "Chile",
+      "ES": "Spain",
+      "US": "United States"
     }
   }
 }

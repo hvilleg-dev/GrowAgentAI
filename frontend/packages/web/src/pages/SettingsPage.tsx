@@ -7,6 +7,9 @@ import { setTheme, setLanguage } from '@/store/slices/uiSlice'
 import type { Theme, Language } from '@/types'
 import { apiClient } from '@/services/apiClient'
 import PasswordInput from '@/components/PasswordInput'
+import CountrySelect from '@/components/CountrySelect'
+import { isSafetyCountry } from '@/config/safetyCountries'
+import { setUser } from '@/store/slices/authSlice'
 import DisableTwoFactorForm, { type DisableTwoFactorCredentials } from '@/components/DisableTwoFactorForm'
 import { disableTwoFactorErrorKey } from '@/utils/twoFactorErrors'
 
@@ -43,6 +46,8 @@ export default function SettingsPage() {
   const [genero, setGenero] = useState(user?.genero || '')
   const [ocupacion, setOcupacion] = useState(user?.ocupacion || '')
   const [estiloCoaching, setEstiloCoaching] = useState(user?.estiloCoaching || 'supportive')
+  // Optional: only used to show the right help lines when someone needs them.
+  const [pais, setPais] = useState(user?.pais || '')
   const [profileSuccess, setProfileSuccess] = useState(false)
   const [profileError, setProfileError] = useState<string | null>(null)
 
@@ -53,6 +58,7 @@ export default function SettingsPage() {
       try {
         const response = await apiClient.get(`/api/auth/profile/${user.id}`)
         setTwoFactorEnabled(response.data.twoFactorEnabled || false)
+        setPais(isSafetyCountry(response.data.pais) ? response.data.pais : '')
       } catch (error) {
         console.error('Failed to load profile:', error)
       }
@@ -122,10 +128,13 @@ export default function SettingsPage() {
         edad: parseInt(String(edad)),
         genero,
         ocupacion: ocupacion || undefined,
-        estiloCoaching
+        estiloCoaching,
+        // '' (other / not listed) clears the stored country.
+        pais: pais || null
       })
     },
     onSuccess: () => {
+      if (user) dispatch(setUser({ ...user, pais: pais || null }))
       setProfileSuccess(true)
       setProfileError(null)
       setTimeout(() => setProfileSuccess(false), 3000)
@@ -350,6 +359,20 @@ export default function SettingsPage() {
                 className="w-full px-3 py-2 sm:py-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 min-h-[44px] text-sm sm:text-base"
                 placeholder={t('profile.occupationPlaceholder')}
               />
+            </div>
+
+            {/* Country (optional) */}
+            <div>
+              <label htmlFor="settings-country" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                {t('country.label')} <span className="text-gray-400 text-xs">{t('country.optional')}</span>
+              </label>
+              <CountrySelect
+                id="settings-country"
+                value={pais}
+                onChange={setPais}
+                className="w-full px-3 py-2 sm:py-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 min-h-[44px] text-sm sm:text-base"
+              />
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{t('country.help')}</p>
             </div>
 
             {/* Coaching Style */}

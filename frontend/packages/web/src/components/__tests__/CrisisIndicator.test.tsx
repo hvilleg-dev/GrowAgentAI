@@ -26,6 +26,11 @@ describe('CrisisIndicator', () => {
     expect(container.querySelector('.text-green-700')).toBeInTheDocument()
   })
 
+  it('shows nothing for a level it does not know, instead of breaking the page', () => {
+    const { container } = render(<CrisisIndicator level={'IMMINENT' as unknown as CrisisLevel} />)
+    expect(container.firstChild).toBeNull()
+  })
+
   it('displays correct icon for level', () => {
     const { container } = render(<CrisisIndicator level="critico" />)
     expect(container.textContent).toContain('🚨')

@@ -2,11 +2,14 @@ import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import { useForm } from 'react-hook-form'
+import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import type { AppDispatch, RootState } from '@/store'
 import { register as registerAction } from '@/store/slices/authSlice'
 import PasswordInputRegister from '@/components/PasswordInputRegister'
+import CountrySelect from '@/components/CountrySelect'
+import { isSafetyCountry } from '@/config/safetyCountries'
 
 const registerSchema = z
   .object({
@@ -14,6 +17,8 @@ const registerSchema = z
     email: z.string().email('Invalid email address'),
     password: z.string().min(8, 'Password must be at least 8 characters'),
     confirmPassword: z.string(),
+    // Optional: '' means "other / prefer not to say" and nothing is sent.
+    pais: z.string().optional(),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "Passwords don't match",
@@ -26,14 +31,18 @@ export default function RegisterPage() {
   const dispatch = useDispatch<AppDispatch>()
   const navigate = useNavigate()
   const { loading, error } = useSelector((state: RootState) => state.auth)
+  const { t } = useTranslation()
   const [serverError, setServerError] = useState<string | null>(null)
 
   const {
     register,
     handleSubmit,
+    watch,
+    setValue,
     formState: { errors },
   } = useForm<RegisterFormData>({
     resolver: zodResolver(registerSchema),
+    defaultValues: { pais: '' },
   })
 
   const onSubmit = async (data: RegisterFormData) => {
@@ -43,6 +52,7 @@ export default function RegisterPage() {
         email: data.email,
         password: data.password,
         name: data.name,
+        pais: isSafetyCountry(data.pais) ? data.pais : undefined,
       }),
     )
     if (registerAction.fulfilled.match(result)) {
@@ -117,6 +127,22 @@ export default function RegisterPage() {
             error={errors.confirmPassword?.message}
             {...register('confirmPassword')}
           />
+
+          {/* Country (optional) */}
+          <div>
+            <label
+              htmlFor="register-country"
+              className="block text-sm sm:text-base font-medium text-gray-700 dark:text-gray-300 mb-2"
+            >
+              {t('country.label')} <span className="text-gray-400 text-xs">{t('country.optional')}</span>
+            </label>
+            <CountrySelect
+              id="register-country"
+              value={watch('pais') ?? ''}
+              onChange={(value) => setValue('pais', value)}
+            />
+            <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-1">{t('country.help')}</p>
+          </div>
 
           <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 text-center">
             After registering, complete your Coaching Profile in Settings.
