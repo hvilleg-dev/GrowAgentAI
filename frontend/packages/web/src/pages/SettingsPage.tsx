@@ -7,6 +7,8 @@ import { setTheme, setLanguage } from '@/store/slices/uiSlice'
 import type { Theme, Language } from '@/types'
 import { apiClient } from '@/services/apiClient'
 import PasswordInput from '@/components/PasswordInput'
+import DisableTwoFactorForm, { type DisableTwoFactorCredentials } from '@/components/DisableTwoFactorForm'
+import { disableTwoFactorErrorKey } from '@/utils/twoFactorErrors'
 
 export default function SettingsPage() {
   const { t, i18n } = useTranslation()
@@ -32,6 +34,9 @@ export default function SettingsPage() {
   const [setup2FACode, setSetup2FACode] = useState('')
   const [setup2FAError, setSetup2FAError] = useState<string | null>(null)
   const [isEnabling2FA, setIsEnabling2FA] = useState(false)
+  const [showDisable2FAForm, setShowDisable2FAForm] = useState(false)
+  const [isDisabling2FA, setIsDisabling2FA] = useState(false)
+  const [disable2FAError, setDisable2FAError] = useState<string | null>(null)
 
   // Coaching Profile Fields
   const [edad, setEdad] = useState<number | string>(user?.edad || '')
@@ -193,18 +198,31 @@ export default function SettingsPage() {
     }
   }
 
-  const handleDisable2FA = async () => {
+  // Disabling 2FA asks for the current password and a current authenticator code.
+  const handleDisable2FA = async ({ currentPassword, code }: DisableTwoFactorCredentials) => {
     if (!user?.id) return
-    if (!window.confirm('Are you sure? This will disable 2FA for your account.')) return
     try {
-      await apiClient.post('/api/auth/disable-2fa', {
-        userId: user.id
-      })
+      setIsDisabling2FA(true)
+      setDisable2FAError(null)
+      await apiClient.post('/api/auth/disable-2fa', { currentPassword, code })
       setTwoFactorEnabled(false)
+      setShowDisable2FAForm(false)
       setShow2FAModal(false)
-    } catch (error: any) {
-      setSetup2FAError(error.response?.data?.error || 'Failed to disable 2FA')
+    } catch (error: unknown) {
+      setDisable2FAError(t(disableTwoFactorErrorKey(error)))
+    } finally {
+      setIsDisabling2FA(false)
     }
+  }
+
+  const cancelDisable2FA = () => {
+    setShowDisable2FAForm(false)
+    setDisable2FAError(null)
+  }
+
+  const closeEnabled2FAModal = () => {
+    cancelDisable2FA()
+    setShow2FAModal(false)
   }
 
   return (
@@ -609,17 +627,27 @@ export default function SettingsPage() {
                   <div className="bg-green-50 dark:bg-green-900/30 border border-green-200 dark:border-green-700 rounded-lg p-4">
                     <p className="text-green-700 dark:text-green-400 font-medium">✓ {t('profile.twoFactorAuthEnabled')}</p>
                   </div>
+                  {showDisable2FAForm ? (
+                    <DisableTwoFactorForm
+                      isSubmitting={isDisabling2FA}
+                      error={disable2FAError}
+                      onSubmit={handleDisable2FA}
+                      onCancel={cancelDisable2FA}
+                    />
+                  ) : (
+                    <button
+                      onClick={() => setShowDisable2FAForm(true)}
+                      className="w-full bg-red-600 text-white py-2 rounded-lg hover:bg-red-700 font-medium"
+                    >
+                      {t('profile.disable2FA')}
+                    </button>
+                  )}
                   <button
-                    onClick={handleDisable2FA}
-                    className="w-full bg-red-600 text-white py-2 rounded-lg hover:bg-red-700 font-medium"
+                    onClick={closeEnabled2FAModal}
+                    disabled={isDisabling2FA}
+                    className="w-full bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 py-2 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 disabled:opacity-50"
                   >
-                    {t('profile.disable2FA')}
-                  </button>
-                  <button
-                    onClick={() => setShow2FAModal(false)}
-                    className="w-full bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 py-2 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600"
-                  >
-                    Close
+                    {t('profile.close')}
                   </button>
                 </div>
               )}
