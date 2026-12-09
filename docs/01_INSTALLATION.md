@@ -159,7 +159,7 @@ Backend (`backend/.env`; the template is [`backend/.env.example`](../backend/.en
 | Variable | Default | Notes |
 |----------|---------|-------|
 | `DATABASE_URL` | none | **Required.** PostgreSQL connection string |
-| `JWT_SECRET` | none | Signs login tokens. **Required in production**: with `NODE_ENV=production` the server refuses to start unless it has at least 32 characters |
+| `JWT_SECRET` | none | Signs login tokens. **Required** unless `NODE_ENV` is explicitly `development` or `test`: with any other value (or none) the server refuses to start unless it has at least 32 characters |
 | `OPENAI_API_KEY` | none | **Required for chat** and for retrieval embeddings |
 | `OPENAI_MODEL` | `gpt-6-luna` | Primary chat model |
 | `OPENAI_REASONING_EFFORT` | `none` | Reasoning effort for the primary model |
@@ -168,7 +168,7 @@ Backend (`backend/.env`; the template is [`backend/.env.example`](../backend/.en
 | `OPENAI_FALLBACK_REASONING_EFFORT` | `none` | Reasoning effort for the fallback model |
 | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | none | Optional. Anthropic is used only when **both** are set |
 | `PORT` | `3000` | API port |
-| `NODE_ENV` | `development` | `development`, `production` or `test` |
+| `NODE_ENV` | none | `development`, `production` or `test`. Set it explicitly: an unset or unrecognised value is treated as production by the `JWT_SECRET` check |
 | `LOG_LEVEL` | `info` | `error`, `warn`, `info` or `debug` |
 | `CORS_ORIGIN` | none | One extra allowed browser origin (`http://localhost:3000`, `http://localhost:5173` and the project's own deployed addresses are always allowed) |
 | `TRUST_PROXY` | `loopback` | Where the client IP comes from when the API runs behind a reverse proxy that sends `X-Forwarded-For` (a hop count such as `1`, `true`/`false`, or a subnet) |

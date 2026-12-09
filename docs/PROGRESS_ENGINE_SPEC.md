@@ -15,6 +15,27 @@ The current schema stores goals (`goal`, `reality`, `options`, `will`, `status`)
 | `progress_snapshots` | Preserve historical summaries | `id`, `goalId`, `completionPercent`, `completedMilestones`, `totalMilestones`, `snapshotAt`, `calculationVersion` |
 | `session_insights` | Store user-confirmed learnings | `id`, `sessionId`, `insight`, `confirmedByUser`, `createdAt` |
 
+## Implemented data model (F3.1)
+
+The tables below exist since the Progress Engine migrations (`AddCommitments`, `AddMilestonesAndCheckIns`, `AddInsightsSnapshotsAndAnalytics`). The names differ slightly from the proposal above; this is the mapping.
+
+| Proposal | Table | Notes |
+|---|---|---|
+| `goal_milestones` | `goal_milestones` | Integer `weight` (default 1, 1-1000); `completedAt` is set exactly when `status` is `completed` (CHECK). |
+| `commitments` | `commitments` | `status`: proposed, accepted, done, partial, skipped, rescheduled, discarded. Also `obstacle`, `ifThenPlan`, `confidence` (1-10). A candidate starts as `proposed`. |
+| `action_events` | `commitment_events` | Append-only (see below). `type` is a status or `note`; `evidenceType` is `self_report`, `recorded` or `verified`. |
+| `goal_assessments` | `check_ins` | `dimension`: confidence, progress, energy. Stores `scaleMin`, `scaleMax`, `question`, `source` and `recordedAt` with the score (CHECK: score inside the scale). |
+| `progress_snapshots` | `progress_snapshots` | `completionPct` 0-100, `commitmentRate` 0-1 or NULL, `calcVersion`. Rows are written, never rewritten. |
+| `session_insights` | `session_insights` | `status`: proposed, confirmed, rejected (replaces `confirmedByUser`). |
+| (new) | `analytics_events` | `usuarioId`, `name`, `props` (jsonb), `at`; input for the KPIs. |
+
+Behaviour fixed at the database level:
+
+- `commitment_events` rejects every UPDATE and every direct DELETE (trigger). An event disappears only together with its commitment, through the foreign key cascade.
+- Deleting a goal deletes its milestones, check-ins, snapshots and commitments (with their events). Deleting a session deletes its insights and keeps its commitments (`sesionId` becomes NULL). Deleting a user deletes all of their progress data.
+- Status values, ranges (confidence, weights, scores, percentages) and the milestone completion rule are CHECK constraints, so no code path can store an impossible value.
+- Ownership is never stored redundantly: events belong to the owner of their commitment, milestones and snapshots to the owner of their goal, insights to the owner of their session.
+
 ## Measurement rules
 
 1. Calculate completion percentage from milestone weights, not message count or model sentiment.

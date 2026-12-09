@@ -62,7 +62,7 @@ every variable. For production:
 | Variable | Notes |
 |----------|-------|
 | `NODE_ENV` | `production` |
-| `JWT_SECRET` | **Required.** At least 32 characters, random. With `NODE_ENV=production` the server refuses to start otherwise. Generate one with `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` |
+| `JWT_SECRET` | **Required.** At least 32 characters, random. Unless `NODE_ENV` is explicitly `development` or `test`, the server refuses to start otherwise. Generate one with `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` |
 | `DATABASE_URL` | **Required.** Connection string of the Neon database (it includes `sslmode=require`) |
 | `OPENAI_API_KEY` | **Required** for the coach's replies and for retrieval embeddings. Models default to `gpt-6-luna` with `gpt-5.6-luna` as fallback (`OPENAI_MODEL`, `OPENAI_FALLBACK_MODEL`) |
 | `CORS_ORIGIN` | The origin of the web app when it is served from an address other than the ones the backend already allows |

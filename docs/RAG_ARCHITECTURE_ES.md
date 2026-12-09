@@ -29,7 +29,20 @@ cd backend
 GROW_KB_SOURCE_PATH=../.internal/base_conocimientos npm run seed:kb
 ```
 
-**Advertencia:** el seeder actual inserta fragmentos en `knowledge_chunks`; no debe ejecutarse repetidamente sobre una base ya indexada sin un procedimiento de actualización/deduplicación. Antes de reindexar, revisar el conteo y definir explícitamente si corresponde reemplazar documentos, hacer upsert o reconstruir el índice.
+El seeder es **idempotente**: cada fragmento se identifica por `(idioma, archivo, seccion, content_hash)` (`content_hash` = md5 del texto, columna creada por la migración `AddKnowledgeChunkContentHash`). Ejecutarlo dos veces sobre el mismo corpus no duplica filas ni vuelve a llamar a la API de embeddings para lo que ya está indexado. Opciones (se pasan tras `--`):
+
+- `--dry-run`: muestra qué se añadiría y qué se eliminaría; no escribe nada y no necesita `OPENAI_API_KEY`.
+- `--prune`: elimina los fragmentos indexados que ya no están en el corpus (solo de los idiomas presentes en el corpus; se niega a actuar si el corpus no produce ningún fragmento).
+- `--confirm-remote`: el seeder imprime la base de datos de destino (`host:puerto/base`, sin credenciales) y **se niega a escribir en una base que no sea local** salvo que se pase este flag. Hacer una copia de seguridad antes de usarlo.
+
+```bash
+cd backend
+DATABASE_URL=postgresql://... GROW_KB_SOURCE_PATH=../.internal/base_conocimientos npm run seed:kb -- --dry-run
+```
+
+La escritura (altas y `--prune`) se hace en una sola transacción. La indexación del corpus real en producción es una decisión del propietario y no se ejecuta como parte del despliegue.
+
+Si la búsqueda en `knowledge_chunks` falla (tabla ausente u otro error), el chat sigue respondiendo sin contexto RAG, pero se registra un log de nivel `error` y se envía un evento a Sentry (sin el texto del mensaje del usuario).
 
 ## Variables de entorno
 
