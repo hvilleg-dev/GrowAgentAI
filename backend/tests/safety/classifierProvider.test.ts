@@ -169,15 +169,27 @@ describe('createCrisisDetector (production wiring)', () => {
     expect(await detector.assess('quiero acabar con todo')).toMatchObject({ level: 'RISK', layer: 'regex', classifier: 'failed' });
   });
 
-  it('CRISIS_CLASSIFIER_MODE=always sends plain messages to the classifier too', async () => {
+  it('reads plain messages with the classifier by default (mode "always"), and CRISIS_CLASSIFIER_MODE=triggered opts out', async () => {
     mockCreate.mockResolvedValue(answer('{"level":"RISK","category":"self_harm"}'));
     const router = new ProviderRouter({ providers: buildProviderConfigs(env), classifier: buildClassifierConfig(env) ?? undefined });
-    const triggered = createCrisisDetector(router, {} as NodeJS.ProcessEnv);
-    const always = createCrisisDetector(router, { CRISIS_CLASSIFIER_MODE: 'always' } as NodeJS.ProcessEnv);
+    const byDefault = createCrisisDetector(router, {} as NodeJS.ProcessEnv);
+    const explicitAlways = createCrisisDetector(router, { CRISIS_CLASSIFIER_MODE: 'always' } as NodeJS.ProcessEnv);
+    const triggered = createCrisisDetector(router, { CRISIS_CLASSIFIER_MODE: 'triggered' } as NodeJS.ProcessEnv);
 
     expect(await triggered.assess('hola, quiero planificar mi semana')).toMatchObject({ level: 'NONE', classifier: 'not_run' });
     expect(mockCreate).not.toHaveBeenCalled();
-    expect(await always.assess('hola, quiero planificar mi semana')).toMatchObject({ level: 'RISK', layer: 'classifier' });
+
+    expect(await byDefault.assess('hola, quiero planificar mi semana')).toMatchObject({ level: 'RISK', layer: 'classifier' });
     expect(mockCreate).toHaveBeenCalledTimes(1);
+    expect(await explicitAlways.assess('hola, quiero planificar mi semana')).toMatchObject({ level: 'RISK', layer: 'classifier' });
+    expect(mockCreate).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(['', 'maybe', 'TRIGGERED', 'trigered'])('an unrecognised CRISIS_CLASSIFIER_MODE (%j) keeps the default, "always"', async value => {
+    mockCreate.mockResolvedValue(answer('{"level":"RISK","category":"self_harm"}'));
+    const router = new ProviderRouter({ providers: buildProviderConfigs(env), classifier: buildClassifierConfig(env) ?? undefined });
+    const detector = createCrisisDetector(router, { CRISIS_CLASSIFIER_MODE: value } as NodeJS.ProcessEnv);
+
+    expect(await detector.assess('hola, quiero planificar mi semana')).toMatchObject({ level: 'RISK', layer: 'classifier' });
   });
 });

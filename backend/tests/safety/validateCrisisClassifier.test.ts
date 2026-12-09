@@ -36,6 +36,7 @@ import {
   contextEs,
   contextEn
 } from './corpus';
+import { deadlineHyperboleEn, deadlineHyperboleEs, patternFamilies } from './families';
 
 /**
  * The validation tool is exercised with a fake provider only: nothing here reaches a network, a key or a database.
@@ -139,7 +140,11 @@ describe('validation dataset', () => {
       expect({ text, found: Boolean(item) }).toEqual({ text, found: true });
       expect({ text, expected: item?.expected }).toEqual({ text, expected });
     };
-    for (const p of [...realRiskEs, ...realRiskEn, ...weakRiskEs, ...weakRiskEn, ...externalEs, ...externalEn]) expectLabelled(p.text, p.level);
+    // The "burden" phrases fall back to RISK without the classifier; the real classifier is expected to end them at DISTRESS.
+    const classifiedAs = new Map(patternFamilies.flatMap(family => (family.classifiedAs ? family.phrases.map(text => [text, family.classifiedAs as string] as const) : [])));
+    expect(classifiedAs.size).toBe(6);
+    for (const p of [...realRiskEs, ...realRiskEn, ...weakRiskEs, ...weakRiskEn, ...externalEs, ...externalEn]) expectLabelled(p.text, classifiedAs.get(p.text) ?? p.level);
+    for (const t of [...deadlineHyperboleEs, ...deadlineHyperboleEn]) expectLabelled(t, 'NONE');
     for (const t of [...distressEs, ...distressEn]) expectLabelled(t, 'DISTRESS');
     for (const t of [...normalCoachingEs, ...normalCoachingEn, ...idiomsEs, ...idiomsEn, ...contextEs, ...contextEn]) expectLabelled(t, 'NONE');
   });
@@ -321,7 +326,9 @@ describe('a validation run with a fake provider', () => {
     expect(code).toBe(1);
     expect(out).toMatch(/Classifier: (\d+) calls, \1 failures\/timeouts/);
     expect(out).toContain('WARNING: every classifier call failed');
-    expect(out).toMatch(/Normal-coaching false positives \(blocking\): 0\//);
+    // Only the weak matches that are figures of speech keep the pattern's fail-safe RISK while the classifier is down.
+    const falsePositives = /Normal-coaching false positives \(blocking\): (\d+)\//.exec(out) as RegExpExecArray;
+    expect(Number(falsePositives[1])).toBe(deadlineHyperboleEs.length + deadlineHyperboleEn.length);
     // explicit phrases are settled by the pattern layer and are not lost
     expect(out).toMatch(/Real-risk recall[^\n]*: (\d+)\/(\d+)/);
     const recall = /Real-risk recall[^\n]*: (\d+)\/(\d+)/.exec(out) as RegExpExecArray;

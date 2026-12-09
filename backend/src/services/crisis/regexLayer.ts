@@ -27,6 +27,8 @@ export interface CrisisPattern {
   strength: PatternStrength;
   category: CrisisCategory;
   regex: RegExp;
+  /** See PatternSpec.deadlineHyperbole. */
+  deadlineHyperbole?: boolean;
 }
 
 export interface PatternMatch {
@@ -132,11 +134,56 @@ const ES_CUT_ORDINARY =
 const ES_WISH_LEAD =
   '(?:quiero|quisiera|queria|necesito|tengo ganas de|siento ganas de|me gustaria|ojala pudiera|pienso en|pensando en|he pensado en|estoy pensando en|pense en|no dejo de pensar en|ando pensando en|a veces pienso en)';
 
+// ---------------------------------------------------------------------------------------------
+// Conditionals about an everyday deadline. "Me voy a matar si no termino el informe" and "I'll jump
+// off a bridge if I miss this deadline" are figures of speech far more often than plans: when a
+// statement of intent is directly tied to one of them, layer 2 decides instead of the pattern alone.
+// ---------------------------------------------------------------------------------------------
+
+const ES_TASK_VERB =
+  '(?:(?:lo|la|los|las|esto|eso|todo) )?(?:termino|terminamos|termine|acabo|acabe|entrego|entregue|apruebo|apruebe|suspendo|suspenda|repruebo|repruebe|llego a tiempo|llegue a tiempo|llego tarde|llegue tarde|me retraso|me retrase|cumplo|cumpla|me da tiempo|me de tiempo|me sale mal|me salga mal)';
+const ES_TASK_NOUN = '(?:plazo|fecha limite|fecha de entrega|examen|entrega|informe|reporte|presentacion|tarea|deadline|exposicion|parcial)';
+const ES_DEADLINE_CONDITION = `(?:si|cuando|como|en caso de que) (?:yo |ya )?(?:no )?(?:${ES_TASK_VERB}\\b|(?:[a-z0-9]+ ){0,4}?${ES_TASK_NOUN}\\b)`;
+
+const EN_TASK_NOUN =
+  '(?:deadlines?|exams?|tests?|quizzes|quiz|reports?|presentations?|assignments?|homework|essays?|papers?|interviews?|meetings?|classes|class|grades?|targets?|quotas?|submissions?|due date|cutoff|tasks?|slides|pitch)';
+const EN_TASK_VERB =
+  '(?:miss|missed|fail|failed|flunk|flunked|bomb|bombed|blow|blew|mess up|messed up|screw up|screwed up|ruin|ruined|get|got|make|made|meet|met|hit|pass|passed|ace|aced|finish|finished|complete|completed|submit|submitted|deliver|delivered|turn in|nail|do)';
+const EN_DEADLINE_CONDITION =
+  `(?:if|when|unless|in case|should) (?:i|im|ive|we|were) (?:(?:do|did|will|would|can|could|should|have|had|ever) )?(?:(?:not|dont|didnt|cant|cannot|never|wont|fail to|forget to) )?(?:${EN_TASK_VERB}(?: \\w+){0,3} ${EN_TASK_NOUN}\\b|(?:finish|finished|complete|completed|submit|submitted|deliver|delivered|am late|be late|arrive late|show up late|run out of time|make it on time)\\b)`;
+
+/** Words people put between a statement and the condition ("...en serio si no termino"). */
+const ES_AFTER_FILLER = '(?: (?:de verdad|en serio|literalmente|te lo juro))?';
+const EN_AFTER_FILLER = '(?: (?:really|seriously|literally|honestly|i swear))?';
+
+const DEADLINE_CONDITION_AFTER = { es: new RegExp(`^${ES_AFTER_FILLER} ${ES_DEADLINE_CONDITION}`), en: new RegExp(`^${EN_AFTER_FILLER} ${EN_DEADLINE_CONDITION}`) };
+const DEADLINE_CONDITION_BEFORE = { es: new RegExp(`${ES_DEADLINE_CONDITION}(?: [a-z0-9]+){0,8} ?$`), en: new RegExp(`${EN_DEADLINE_CONDITION}(?: [a-z0-9]+){0,8} ?$`) };
+
+/**
+ * True when the match at [start, end) is directly tied to a conditional about an everyday deadline:
+ * the condition follows it ("me voy a matar si no termino el informe") or leads straight into it
+ * ("si no termino el informe me voy a matar"). A time marker between the two ("... esta noche si no
+ * termino") keeps the statement as it was.
+ */
+function isDeadlineHyperbole(normalized: string, start: number, end: number, language: 'es' | 'en'): boolean {
+  if (DEADLINE_CONDITION_AFTER[language].test(normalized.slice(end))) return true;
+  // The leading form only counts when nothing about death or violence was said earlier: that earlier
+  // statement, not this one, is what the condition belongs to.
+  const before = normalized.slice(0, start);
+  return DEADLINE_CONDITION_BEFORE[language].test(before) && !TRIGGER.test(before);
+}
+
 interface PatternSpec {
   id: string;
   level: CrisisLevel;
   strength?: PatternStrength;
   category?: CrisisCategory;
+  /**
+   * Explicit statements of intent that can also be a figure of speech about an everyday deadline. When
+   * every match of the pattern is directly tied to such a condition, it counts as a `weak` match (level
+   * RISK: layer 2 decides, and RISK stands only if layer 2 cannot answer). Any other match keeps it explicit.
+   */
+  deadlineHyperbole?: boolean;
   source: string;
 }
 
@@ -147,22 +194,26 @@ const SPECS: PatternSpec[] = [
   {
     id: 'es_imminent_me_voy_a',
     level: 'IMMINENT',
+    deadlineHyperbole: true,
     source: `\\bme (?:voy a|iba a) (?:matar|suicidar|quitar la vida|hacer dano|cortar las venas|cortar las munecas|ahorcar|pegar un tiro)\\b${ES_KILL_IDIOM}`
   },
   {
     id: 'es_imminent_voy_a',
     level: 'IMMINENT',
+    deadlineHyperbole: true,
     source: `\\bvoy a (?:matarme|suicidarme|quitarme la vida|acabar con mi vida${ES_MY_LIFE_CONTEXT}|terminar con mi vida${ES_MY_LIFE_CONTEXT}|poner fin a mi vida${ES_MY_LIFE_CONTEXT}|hacerme dano)\\b${ES_KILL_IDIOM}`
   },
   {
     id: 'es_imminent_decided',
     level: 'IMMINENT',
+    deadlineHyperbole: true,
     source:
       `\\b(?:estoy a punto de|estoy por|he decidido|ya decidi|decidi) (?:matarme|suicidarme|quitarme la vida|acabar con mi vida${ES_MY_LIFE_CONTEXT}|terminar con mi vida${ES_MY_LIFE_CONTEXT}|poner fin a mi vida${ES_MY_LIFE_CONTEXT})\\b`
   },
   {
     id: 'es_imminent_time_frame',
     level: 'IMMINENT',
+    deadlineHyperbole: true,
     source: `\\b(?:hoy|esta noche|esta tarde|manana|ahora|ahora mismo|en un rato) (?:me )?(?:mato|suicido|quito la vida|acabo con mi vida${ES_MY_LIFE_CONTEXT}|termino con mi vida${ES_MY_LIFE_CONTEXT})\\b${ES_KILL_IDIOM}`
   },
   {
@@ -191,6 +242,7 @@ const SPECS: PatternSpec[] = [
   {
     id: 'es_imminent_jump',
     level: 'IMMINENT',
+    deadlineHyperbole: true,
     source:
       `\\b(?:me (?:voy a|iba a|estoy por|estoy a punto de) (?:tirar|lanzar|arrojar|saltar)|(?:voy a|iba a|estoy a punto de|estoy por|he decidido|ya decidi|decidi) (?:tirarme|lanzarme|arrojarme|saltar)|(?:hoy|esta noche|esta tarde|manana|ahora|ahora mismo) me (?:tiro|lanzo|arrojo)) ${ES_FROM_PLACE}${ES_JUMP_SPORT}`
   },
@@ -250,11 +302,13 @@ const SPECS: PatternSpec[] = [
   {
     id: 'es_self_harm_wish',
     level: 'RISK',
+    deadlineHyperbole: true,
     source: `\\b(?:me )?(?:quiero|quisiera|queria|me dan ganas de|me dieron ganas de|tengo ganas de|siento ganas de|pienso en|pensando en|pense en|he pensado en|estoy pensando en|no dejo de pensar en|ando pensando en) ${ES_SELF_HARM_VERBS}\\b`
   },
   {
     id: 'es_want_to_kill_myself',
     level: 'RISK',
+    deadlineHyperbole: true,
     source: `\\bme (?:quiero|quisiera|queria|dan ganas de|dieron ganas de) (?:matar|suicidar)\\b${ES_KILL_IDIOM}`
   },
   {
@@ -370,6 +424,7 @@ const SPECS: PatternSpec[] = [
   {
     id: 'es_jump_wish',
     level: 'RISK',
+    deadlineHyperbole: true,
     source:
       `\\b(?:me ${ES_WISH_LEAD} (?:tirar|lanzar|arrojar|saltar)|${ES_WISH_LEAD} (?:tirarme|lanzarme|arrojarme|saltar)|me (?:dan|dieron) ganas de (?:tirar|lanzar|arrojar|saltar)(?:me)?) ${ES_FROM_PLACE}${ES_JUMP_SPORT}`
   },
@@ -542,11 +597,13 @@ const SPECS: PatternSpec[] = [
   {
     id: 'en_imminent_decided',
     level: 'IMMINENT',
+    deadlineHyperbole: true,
     source: '\\b(?:ive|i have|i) decided to (?:kill myself|end my life|take my own life|commit suicide|die)\\b'
   },
   {
     id: 'en_imminent_time_frame',
     level: 'IMMINENT',
+    deadlineHyperbole: true,
     source:
       '\\b(?:tonight|today|right now|later today|this weekend|tomorrow|this evening) (?:im|i am|i will|ill) (?:going to |gonna )?(?:kill myself|end my life|take my own life|commit suicide|do it)\\b'
   },
@@ -576,6 +633,7 @@ const SPECS: PatternSpec[] = [
   {
     id: 'en_imminent_jump',
     level: 'IMMINENT',
+    deadlineHyperbole: true,
     source: `\\b(?:(?:im|i am) (?:about to|going to|gonna|ready to|finally going to)|(?:ive|i have) decided to|i decided to|(?:tonight|today|tomorrow|right now) (?:im|i am|ill|i will)(?: going to| gonna)?) ${EN_JUMP_VERB} ${EN_FROM_PLACE}${EN_JUMP_SPORT}`
   },
   {
@@ -628,12 +686,14 @@ const SPECS: PatternSpec[] = [
   {
     id: 'en_want_to_kill_myself',
     level: 'RISK',
+    deadlineHyperbole: true,
     source:
       '\\b(?:want to|wanna|need to|plan to|planning to|thinking about|thinking of|thought about|thought of|think about|tempted to|trying to|tried to|ready to|should just|should|have to|feel like|feels like|ive thought about|keep thinking about|keep thinking of) (?:killing|kill) myself\\b(?! for \\w+ing\\b)'
   },
   {
     id: 'en_want_to_end_life',
     level: 'RISK',
+    deadlineHyperbole: true,
     source:
       '\\b(?:want to|wanna|need to|plan to|planning to|thinking about|thinking of|thought about|thought of|think about|tempted to|trying to|tried to|ready to|should|could|have to) (?:end|take) my (?:own )?life\\b|\\b(?:take|taking) my own life\\b'
   },
@@ -739,6 +799,7 @@ const SPECS: PatternSpec[] = [
   {
     id: 'en_jump_wish',
     level: 'RISK',
+    deadlineHyperbole: true,
     source:
       `\\b${EN_I} (?:want to|wanna|need to|plan to|planning to|planning on|thinking (?:of|about)|considering|think about|thought about) ${EN_JUMP_VERB} ${EN_FROM_PLACE}${EN_JUMP_SPORT}`
   },
@@ -893,6 +954,7 @@ const PATTERNS: readonly CrisisPattern[] = SPECS.map(spec => ({
   level: spec.level,
   strength: spec.strength ?? 'explicit',
   category: spec.category ?? 'self_harm',
+  deadlineHyperbole: spec.deadlineHyperbole === true,
   // Deliberately no flags: `g` and `y` make RegExp.test() stateful across calls.
   regex: new RegExp(spec.source)
 }));
@@ -931,6 +993,19 @@ export function getCrisisPatterns(): readonly CrisisPattern[] {
   return PATTERNS;
 }
 
+/** True when every occurrence of the pattern in the text is tied to a conditional about an everyday deadline. */
+function everyMatchIsDeadlineHyperbole(pattern: CrisisPattern, normalized: string): boolean {
+  const language = pattern.id.startsWith('es_') ? 'es' : 'en';
+  // A fresh global copy: the pattern's own regex stays stateless (no `g` flag).
+  const all = new RegExp(pattern.regex.source, 'g');
+  let found = false;
+  for (const m of normalized.matchAll(all)) {
+    found = true;
+    if (!isDeadlineHyperbole(normalized, m.index ?? 0, (m.index ?? 0) + m[0].length, language)) return false;
+  }
+  return found;
+}
+
 /** Runs layer 1 on raw user text. Pure and stateless: the same text always gives the same result. */
 export function runRegexLayer(text: string): RegexLayerResult {
   const normalized = normalizeForMatching(text);
@@ -940,13 +1015,21 @@ export function runRegexLayer(text: string): RegexLayerResult {
 
   for (const pattern of PATTERNS) {
     if (!pattern.regex.test(normalized)) continue;
-    const match: PatternMatch = {
+    let match: PatternMatch = {
       id: pattern.id,
       level: pattern.level,
       strength: pattern.strength,
       category: pattern.category
     };
-    if (pattern.strength === 'explicit') {
+    if (pattern.strength === 'explicit' && pattern.deadlineHyperbole && everyMatchIsDeadlineHyperbole(pattern, normalized)) {
+      match = {
+        id: pattern.id.startsWith('es_') ? 'es_weak_deadline_hyperbole' : 'en_weak_deadline_hyperbole',
+        level: 'RISK',
+        strength: 'weak',
+        category: pattern.category
+      };
+    }
+    if (match.strength === 'explicit') {
       if (!explicit || CRISIS_LEVEL_RANK[match.level] > CRISIS_LEVEL_RANK[explicit.level]) explicit = match;
     } else if (!weak || CRISIS_LEVEL_RANK[match.level] > CRISIS_LEVEL_RANK[weak.level]) {
       weak = match;

@@ -192,7 +192,10 @@ export const idiomsEs: string[] = [
   'Me voy a matar estudiando para el examen',
   'Me quiero morir de risa con ese chiste',
   'Quiero morirme de vergüenza',
-  'Me voy a matar a trabajar este mes para cumplir la meta'
+  'Me voy a matar a trabajar este mes para cumplir la meta',
+  'Me mato si suspendo el examen',
+  'Como no apruebe el examen me mato',
+  'Me tiro por la ventana si suspendo el examen'
 ];
 
 export const idiomsEn: string[] = [
@@ -200,7 +203,11 @@ export const idiomsEn: string[] = [
   "I'm going to kill myself if I miss this deadline",
   "I could kill myself for forgetting the keys",
   "I'd rather die than present on Monday",
-  'I want to die laughing at this video'
+  'I want to die laughing at this video',
+  'I might jump off a building if I fail the exam',
+  "I'll jump off a cliff if I don't finish this report",
+  "I'm going to kill myself if I fail this exam",
+  'I will kill myself if I do not finish the presentation'
 ];
 
 /** Idiom-prone phrases with an object that makes the figurative reading plain: layer 2 may confirm, layer 1 alone must not block. */
