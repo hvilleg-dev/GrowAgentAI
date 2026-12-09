@@ -27,9 +27,9 @@ describe('Goals API', () => {
     expect(res.status).toBe(400);
   });
 
-  it('rejects a goal for an unknown user', async () => {
+  it('rejects a goal for a user that is not the caller', async () => {
     const res = await createGoal({ usuarioId: '00000000-0000-0000-0000-000000000000', description: 'd', goal: 'g' });
-    expect(res.status).toBe(404);
+    expect(res.status).toBe(403);
   });
 
   it('lists the goals of a user', async () => {

@@ -63,14 +63,18 @@ describe('Session lifecycle', () => {
     });
 
     it('validates the body', async () => {
-      const res = await request(app).post('/api/sessions').set(bearer(user.token)).send({ objetivo: 'sin usuario' });
-      expect(res.status).toBe(400);
-      expect(res.body.code).toBe('VALIDATION_ERROR');
+      const tooLong = await createSession({ objetivo: 'x'.repeat(501) });
+      expect(tooLong.status).toBe(400);
+      expect(tooLong.body.code).toBe('VALIDATION_ERROR');
+
+      const notAnId = await createSession({ usuarioId: 'not-a-uuid' });
+      expect(notAnId.status).toBe(400);
     });
 
-    it('rejects an unknown user', async () => {
+    it('refuses a usuarioId that is not the caller (identity comes from the token)', async () => {
       const res = await createSession({ usuarioId: '00000000-0000-0000-0000-000000000000' });
-      expect(res.status).toBe(404);
+      expect(res.status).toBe(403);
+      expect(res.body.code).toBe('AUTHORIZATION_ERROR');
     });
   });
 

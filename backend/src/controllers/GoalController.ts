@@ -3,17 +3,21 @@ import { v4 as uuidv4 } from 'uuid';
 import { AppDataSource } from '@/database/db';
 import { Goal, Usuario } from '@/database/entities';
 import { NotFoundError } from '@/errors/AppError';
+import { resolveUserId, findOwnedGoal } from '@/utils/ownership';
 
 export class GoalController {
   async create(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const { usuarioId, description, goal, reality, options, will } = req.body;
+      const { usuarioId: claimedUserId, description, goal, reality, options, will } = req.body;
 
       // REQUIRED fields: description, goal, reality
-      if (!usuarioId || !description || !goal || !reality) {
-        res.status(400).json({ error: 'Missing required fields: usuarioId, description, goal, reality' });
+      if (!description || !goal || !reality) {
+        res.status(400).json({ error: 'Missing required fields: description, goal, reality' });
         return;
       }
+
+      // The goal always belongs to the token's user; a usuarioId in the body is accepted only if it matches.
+      const usuarioId = resolveUserId(req, claimedUserId);
 
       const usuarioRepo = AppDataSource.getRepository(Usuario);
       const usuario = await usuarioRepo.findOne({ where: { id: usuarioId } });
@@ -49,14 +53,8 @@ export class GoalController {
 
   async list(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const { usuarioId } = req.params;
-
-      const usuarioRepo = AppDataSource.getRepository(Usuario);
-      const usuario = await usuarioRepo.findOne({ where: { id: usuarioId } });
-
-      if (!usuario) {
-        throw new NotFoundError('Usuario');
-      }
+      // Only the caller's own goals: the id in the URL must be the token's user.
+      const usuarioId = resolveUserId(req, req.params.usuarioId);
 
       const goalRepo = AppDataSource.getRepository(Goal);
       const goals = await goalRepo.find({
@@ -72,14 +70,7 @@ export class GoalController {
 
   async getById(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const { goalId } = req.params;
-
-      const goalRepo = AppDataSource.getRepository(Goal);
-      const goal = await goalRepo.findOne({ where: { id: goalId } });
-
-      if (!goal) {
-        throw new NotFoundError('Goal');
-      }
+      const goal = await findOwnedGoal(req.params.goalId, resolveUserId(req));
 
       res.json(goal);
     } catch (error) {
@@ -89,15 +80,10 @@ export class GoalController {
 
   async update(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const { goalId } = req.params;
       const { description, goal, reality, options, will, status } = req.body;
 
       const goalRepo = AppDataSource.getRepository(Goal);
-      const existingGoal = await goalRepo.findOne({ where: { id: goalId } });
-
-      if (!existingGoal) {
-        throw new NotFoundError('Goal');
-      }
+      const existingGoal = await findOwnedGoal(req.params.goalId, resolveUserId(req));
 
       if (description) existingGoal.description = description;
       if (goal) existingGoal.goal = goal;
@@ -115,14 +101,8 @@ export class GoalController {
 
   async delete(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const { goalId } = req.params;
-
       const goalRepo = AppDataSource.getRepository(Goal);
-      const goal = await goalRepo.findOne({ where: { id: goalId } });
-
-      if (!goal) {
-        throw new NotFoundError('Goal');
-      }
+      const goal = await findOwnedGoal(req.params.goalId, resolveUserId(req));
 
       await goalRepo.remove(goal);
       res.json({ message: 'Goal deleted' });

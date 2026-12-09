@@ -3,10 +3,11 @@ import { v4 as uuidv4 } from 'uuid';
 import { ProviderRouter } from '@/services/ProviderRouter';
 import { CrisisDetector } from '@/services/CrisisDetector';
 import { AppDataSource } from '@/database/db';
-import { Sesion, Mensaje, Usuario, Goal } from '@/database/entities';
+import { Mensaje, Usuario, Goal } from '@/database/entities';
 import { NotFoundError } from '@/errors/AppError';
 import { getSystemPrompt } from '@/utils/knowledgeBase';
 import { searchKnowledge } from '@/utils/knowledgeSearch';
+import { resolveUserId, findOwnedSession } from '@/utils/ownership';
 
 export class ChatController {
   constructor(
@@ -16,17 +17,19 @@ export class ChatController {
 
   async chat(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const { sessionId, userId, message } = req.body;
+      const { sessionId, userId: claimedUserId, message } = req.body;
 
-      if (!sessionId || !userId || !message) {
+      if (!sessionId || !message) {
         res.status(400).json({
-          error: 'Missing required fields: sessionId, userId, message'
+          error: 'Missing required fields: sessionId, message'
         });
         return;
       }
 
+      // Identity comes from the token; a userId in the body is accepted only if it is the same user.
+      const userId = resolveUserId(req, claimedUserId);
+
       const startTime = Date.now();
-      const sesionRepo = AppDataSource.getRepository(Sesion);
       const mensajeRepo = AppDataSource.getRepository(Mensaje);
       const usuarioRepo = AppDataSource.getRepository(Usuario);
 
@@ -36,11 +39,9 @@ export class ChatController {
         throw new NotFoundError('Usuario');
       }
 
-      // Verify session exists
-      const sesion = await sesionRepo.findOne({ where: { id: sessionId } });
-      if (!sesion) {
-        throw new NotFoundError('Sesión');
-      }
+      // The session must be the caller's own: someone else's answers 404 before anything is read,
+      // written or sent to the model (its history and goal would otherwise end up in the reply).
+      const sesion = await findOwnedSession(sessionId, userId);
 
       // Reject if session is closed or expired
       if (sesion.status === 'CLOSED') {
@@ -63,7 +64,7 @@ export class ChatController {
       let goalContext = '';
       if (sesion.goalId) {
         const goalRepo = AppDataSource.getRepository(Goal);
-        const goal = await goalRepo.findOne({ where: { id: sesion.goalId } });
+        const goal = await goalRepo.findOne({ where: { id: sesion.goalId, usuarioId: userId } });
         if (goal) {
           // Auto-advance status when coaching starts
           if (goal.status === 'not_started') {
@@ -184,20 +185,14 @@ ${goalContext}${knowledgeContext}`;
 
   async getHistory(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const { sessionId } = req.params;
+      // Only the owner can read a conversation; anyone else gets the same 404 as for an unknown session.
+      const sesion = await findOwnedSession(req.params.sessionId, resolveUserId(req));
 
-      const sesionRepo = AppDataSource.getRepository(Sesion);
       const mensajeRepo = AppDataSource.getRepository(Mensaje);
-
-      // Verify session exists
-      const sesion = await sesionRepo.findOne({ where: { id: sessionId } });
-      if (!sesion) {
-        throw new NotFoundError('Sesión');
-      }
 
       // Get all messages for this session
       const messages = await mensajeRepo.find({
-        where: { sesionId: sessionId },
+        where: { sesionId: sesion.id },
         order: { criadoEn: 'ASC' }
       });
 
