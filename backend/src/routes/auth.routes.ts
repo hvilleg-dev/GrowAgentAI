@@ -1,23 +1,94 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { v4 as uuidv4 } from 'uuid';
+import jwt from 'jsonwebtoken';
 import * as speakeasy from 'speakeasy';
 import * as qrcode from 'qrcode';
 import { AppDataSource } from '@/database/db';
 import { Usuario } from '@/database/entities';
 import logger from '@/utils/logger';
-import { generateToken, authMiddleware } from '@/middleware/auth.middleware';
+import {
+  generateToken,
+  generateTwoFactorToken,
+  verifyTwoFactorToken,
+  authMiddleware,
+  AuthRequest
+} from '@/middleware/auth.middleware';
+import { createRateLimiter, clientIp } from '@/middleware/rateLimit';
+import { hashPassword, verifyPassword, burnPasswordCheck, MAX_PASSWORD_LENGTH } from '@/utils/password';
+
+const FIFTEEN_MINUTES = 15 * 60 * 1000;
+
+/**
+ * The authenticated user's id, taken ONLY from the verified JWT. A `userId` sent in the
+ * body is still accepted for backward compatibility with older clients, but if it names
+ * someone else the request is refused. Returns null after answering 403.
+ */
+function ownUserId(req: Request, res: Response, claimed?: unknown): string | null {
+  const authenticated = (req as AuthRequest).userId as string;
+  if (claimed !== undefined && claimed !== null && claimed !== '' && String(claimed) !== authenticated) {
+    res.status(403).json({ error: 'Forbidden', code: 'FORBIDDEN' });
+    return null;
+  }
+  return authenticated;
+}
+
+function isPasswordInput(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0 && value.length <= MAX_PASSWORD_LENGTH;
+}
+
+function bearerToken(req: Request): string | undefined {
+  const header = req.headers.authorization;
+  if (!header) return undefined;
+  const [scheme, token] = header.split(' ');
+  return scheme?.toLowerCase() === 'bearer' ? token : undefined;
+}
 
 export function createAuthRoutes(): Router {
   const router = Router();
   const usuarioRepo = AppDataSource.getRepository(Usuario);
 
+  // Attempt limits. Failed attempts consume the budget; successful ones give it back.
+  // Keys pair the client IP with the targeted account so nobody can lock a victim out
+  // of their own account from another address.
+  const loginPerAccount = createRateLimiter({
+    name: 'login-account',
+    windowMs: FIFTEEN_MINUTES,
+    max: 10,
+    key: req => `${clientIp(req)}|${String(req.body?.email ?? '').toLowerCase().trim()}`
+  });
+  const loginPerIp = createRateLimiter({
+    name: 'login-ip',
+    windowMs: FIFTEEN_MINUTES,
+    max: 60,
+    key: req => clientIp(req)
+  });
+  const registerPerIp = createRateLimiter({
+    name: 'register-ip',
+    windowMs: 60 * 60 * 1000,
+    max: 20,
+    countSuccessful: true,
+    key: req => clientIp(req)
+  });
+  const changePasswordPerUser = createRateLimiter({
+    name: 'change-password',
+    windowMs: FIFTEEN_MINUTES,
+    max: 5,
+    key: req => `${clientIp(req)}|${(req as AuthRequest).userId}`
+  });
+  const verifyTwoFactorPerUser = createRateLimiter({
+    name: 'verify-2fa',
+    windowMs: FIFTEEN_MINUTES,
+    max: 10,
+    key: req => `${clientIp(req)}|${(req as AuthRequest).userId}`
+  });
+
   // Register
-  router.post('/register', async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  router.post('/register', registerPerIp, async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { nombre, name, email, password, edad, genero } = req.body;
       const fullName = nombre || name;
 
-      if (!fullName || !email || !password) {
+      if (!fullName || typeof email !== 'string' || !email.trim() || !isPasswordInput(password)) {
         res.status(400).json({
           error: 'Missing required fields: name, email, password'
         });
@@ -44,7 +115,7 @@ export function createAuthRoutes(): Router {
       usuario.id = uuidv4();
       usuario.nombre = fullName;
       usuario.email = normalizedEmail;
-      usuario.passwordHash = normalizedPassword; // In production, hash this!
+      usuario.passwordHash = await hashPassword(normalizedPassword);
       usuario.edad = edadNumber;
       usuario.genero = genero || undefined;
       usuario.idioma = 'es';
@@ -70,11 +141,11 @@ export function createAuthRoutes(): Router {
   });
 
   // Login
-  router.post('/login', async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  router.post('/login', loginPerIp, loginPerAccount, async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { email, password } = req.body;
 
-      if (!email || !password) {
+      if (typeof email !== 'string' || !email.trim() || !isPasswordInput(password)) {
         res.status(400).json({
           error: 'Missing required fields: email, password'
         });
@@ -88,26 +159,36 @@ export function createAuthRoutes(): Router {
         .where('LOWER(usuario.email) = :email', { email: normalizedEmail })
         .getOne();
 
+      // Trim password for comparison (in case of accidental spaces)
+      const normalizedPassword = password.trim();
+
       if (!usuario) {
+        // Spend the same time as a real check so response time does not reveal registered emails.
+        await burnPasswordCheck(normalizedPassword);
         res.status(401).json({
           error: 'Invalid credentials'
         });
         return;
       }
 
-      // Trim password for comparison (in case of accidental spaces)
-      const normalizedPassword = password.trim();
-      if (usuario.passwordHash !== normalizedPassword) {
+      const check = await verifyPassword(normalizedPassword, usuario.passwordHash);
+      if (!check.valid) {
         res.status(401).json({
           error: 'Invalid credentials'
         });
         return;
+      }
+
+      // Transparently upgrade legacy plain-text (or weaker-parameter) credentials.
+      if (check.needsRehash) {
+        usuario.passwordHash = await hashPassword(normalizedPassword);
+        await usuarioRepo.save(usuario);
       }
 
       // Check if 2FA is enabled
       if (usuario.twoFactorEnabled) {
-        // Generate temporary token for 2FA verification
-        const tempToken = generateToken(usuario.id, usuario.email);
+        // Short-lived token that is only good for the second-factor step, never as a session.
+        const tempToken = generateTwoFactorToken(usuario.id, usuario.email);
         res.status(200).json({
           message: 'Login requires 2FA verification',
           requires2FA: true,
@@ -142,12 +223,15 @@ export function createAuthRoutes(): Router {
     }
   });
 
-  // Change password
-  router.post('/change-password', async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  // Change password (authenticated; identity comes from the token)
+  router.post('/change-password', authMiddleware, changePasswordPerUser, async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { userId, currentPassword, newPassword } = req.body;
-      if (!userId || !currentPassword || !newPassword) {
-        res.status(400).json({ error: 'Missing required fields: userId, currentPassword, newPassword' });
+      const { userId: claimedUserId, currentPassword, newPassword } = req.body;
+      const userId = ownUserId(req, res, claimedUserId);
+      if (!userId) return;
+
+      if (!isPasswordInput(currentPassword) || !isPasswordInput(newPassword)) {
+        res.status(400).json({ error: 'Missing required fields: currentPassword, newPassword' });
         return;
       }
 
@@ -157,12 +241,13 @@ export function createAuthRoutes(): Router {
         return;
       }
 
-      if (usuario.passwordHash !== currentPassword) {
+      const check = await verifyPassword(currentPassword.trim(), usuario.passwordHash);
+      if (!check.valid) {
         res.status(401).json({ error: 'Current password is incorrect' });
         return;
       }
 
-      usuario.passwordHash = newPassword;
+      usuario.passwordHash = await hashPassword(newPassword.trim());
       await usuarioRepo.save(usuario);
 
       res.status(200).json({ message: 'Password changed successfully' });
@@ -173,11 +258,14 @@ export function createAuthRoutes(): Router {
   });
 
   // Update language
-  router.put('/language', async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  router.put('/language', authMiddleware, async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { userId, language } = req.body;
-      if (!userId || !language) {
-        res.status(400).json({ error: 'Missing required fields: userId, language' });
+      const { userId: claimedUserId, language } = req.body;
+      const userId = ownUserId(req, res, claimedUserId);
+      if (!userId) return;
+
+      if (typeof language !== 'string' || !/^[a-z]{2}$/.test(language)) {
+        res.status(400).json({ error: 'Missing or invalid field: language' });
         return;
       }
 
@@ -198,11 +286,14 @@ export function createAuthRoutes(): Router {
   });
 
   // Update theme
-  router.put('/theme', async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  router.put('/theme', authMiddleware, async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { userId, theme } = req.body;
-      if (!userId || !theme) {
-        res.status(400).json({ error: 'Missing required fields: userId, theme' });
+      const { userId: claimedUserId, theme } = req.body;
+      const userId = ownUserId(req, res, claimedUserId);
+      if (!userId) return;
+
+      if (typeof theme !== 'string' || !/^[a-z]{1,10}$/.test(theme)) {
+        res.status(400).json({ error: 'Missing or invalid field: theme' });
         return;
       }
 
@@ -225,11 +316,9 @@ export function createAuthRoutes(): Router {
   // Update profile (new endpoint for coaching profile data)
   router.put('/profile', authMiddleware, async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { userId, edad, genero, ocupacion, estiloCoaching } = req.body;
-      if (!userId) {
-        res.status(400).json({ error: 'Missing required field: userId' });
-        return;
-      }
+      const { userId: claimedUserId, edad, genero, ocupacion, estiloCoaching } = req.body;
+      const userId = ownUserId(req, res, claimedUserId);
+      if (!userId) return;
 
       const usuario = await usuarioRepo.findOne({ where: { id: userId } });
       if (!usuario) {
@@ -264,18 +353,21 @@ export function createAuthRoutes(): Router {
     }
   });
 
-  // Enable 2FA
-  router.post('/enable-2fa', async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  // Enable 2FA: starts setup. Requires a session; the secret is only ever returned to its owner.
+  router.post('/enable-2fa', authMiddleware, async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { userId } = req.body;
-      if (!userId) {
-        res.status(400).json({ error: 'Missing required field: userId' });
-        return;
-      }
+      const userId = ownUserId(req, res, req.body?.userId);
+      if (!userId) return;
 
       const usuario = await usuarioRepo.findOne({ where: { id: userId } });
       if (!usuario) {
         res.status(404).json({ error: 'User not found' });
+        return;
+      }
+
+      // Replacing the secret of an account that already uses 2FA would silently re-bind it.
+      if (usuario.twoFactorEnabled) {
+        res.status(409).json({ error: '2FA is already enabled. Disable it first.', code: 'TWO_FACTOR_ALREADY_ENABLED' });
         return;
       }
 
@@ -305,14 +397,11 @@ export function createAuthRoutes(): Router {
     }
   });
 
-  // Disable 2FA
-  router.post('/disable-2fa', async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  // Disable 2FA (requires a session)
+  router.post('/disable-2fa', authMiddleware, async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { userId } = req.body;
-      if (!userId) {
-        res.status(400).json({ error: 'Missing required field: userId' });
-        return;
-      }
+      const userId = ownUserId(req, res, req.body?.userId);
+      if (!userId) return;
 
       const usuario = await usuarioRepo.findOne({ where: { id: userId } });
       if (!usuario) {
@@ -331,12 +420,42 @@ export function createAuthRoutes(): Router {
     }
   });
 
-  // Verify 2FA code - both for login and setup verification
-  router.post('/verify-2fa', async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  // Who is verifying? Setup needs a normal session; the login step needs the short-lived
+  // 2FA token issued after the password step. The id is never read from the body.
+  const resolveTwoFactorIdentity = (req: Request, res: Response, next: NextFunction): void => {
+    const setupMode = req.body?.setupMode === true || req.body?.setupMode === 'true';
+    if (setupMode) {
+      authMiddleware(req as AuthRequest, res, next);
+      return;
+    }
+
+    const token = req.body?.tempToken || bearerToken(req);
+    if (!token || typeof token !== 'string') {
+      res.status(401).json({ error: 'Two-factor token required', code: 'TWO_FACTOR_TOKEN_REQUIRED' });
+      return;
+    }
+
     try {
-      const { userId, code, setupMode } = req.body;
-      if (!userId || !code) {
-        res.status(400).json({ error: 'Missing required fields: userId, code' });
+      (req as AuthRequest).userId = verifyTwoFactorToken(token).userId;
+      next();
+    } catch (error) {
+      if (error instanceof jwt.TokenExpiredError) {
+        res.status(401).json({ error: 'Two-factor token expired. Log in again.', code: 'TOKEN_EXPIRED' });
+      } else {
+        res.status(401).json({ error: 'Invalid two-factor token', code: 'INVALID_TOKEN' });
+      }
+    }
+  };
+
+  // Verify 2FA code - both for login and setup verification
+  router.post('/verify-2fa', resolveTwoFactorIdentity, verifyTwoFactorPerUser, async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { userId: claimedUserId, code, setupMode } = req.body;
+      const userId = ownUserId(req, res, claimedUserId);
+      if (!userId) return;
+
+      if (!code || typeof code !== 'string') {
+        res.status(400).json({ error: 'Missing required field: code' });
         return;
       }
 
@@ -365,7 +484,7 @@ export function createAuthRoutes(): Router {
       }
 
       // If in setup mode, enable 2FA now
-      if (setupMode) {
+      if (setupMode === true || setupMode === 'true') {
         usuario.twoFactorEnabled = true;
         await usuarioRepo.save(usuario);
       } else if (!usuario.twoFactorEnabled) {
@@ -393,12 +512,13 @@ export function createAuthRoutes(): Router {
     }
   });
 
-  // Get profile
+  // Get profile (own profile only)
   router.get('/profile/:userId', authMiddleware, async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { userId } = req.params;
-      if (!userId) {
-        res.status(400).json({ error: 'Missing required field: userId' });
+      // Someone else's profile: answer as if it did not exist.
+      if (userId !== (req as AuthRequest).userId) {
+        res.status(404).json({ error: 'User not found' });
         return;
       }
 
@@ -430,8 +550,8 @@ export function createAuthRoutes(): Router {
   router.get('/profile-status/:userId', authMiddleware, async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { userId } = req.params;
-      if (!userId) {
-        res.status(400).json({ error: 'Missing required field: userId' });
+      if (userId !== (req as AuthRequest).userId) {
+        res.status(404).json({ error: 'User not found' });
         return;
       }
 

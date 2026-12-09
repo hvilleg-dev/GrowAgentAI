@@ -16,7 +16,8 @@ export default function LoginPage() {
   const [twoFAError, setTwoFAError] = useState('')
   const [verifying2FA, setVerifying2FA] = useState(false)
   const [tempUser, setTempUser] = useState<any>(null)
-  const [tempUserId, setTempUserId] = useState<string | null>(null)
+  // Short-lived token (5 min) issued after the password step; the only thing that authorises verify-2fa
+  const [tempToken, setTempToken] = useState<string | null>(null)
 
   const dispatch = useDispatch<AppDispatch>()
   const navigate = useNavigate()
@@ -30,7 +31,7 @@ export default function LoginPage() {
       const authData = result.payload as any
       if (authData.requires2FA) {
         setTempUser(authData.user)
-        setTempUserId(authData.user.id)
+        setTempToken(authData.tempToken ?? null)
         setShow2FAModal(true)
       } else {
         navigate('/')
@@ -39,17 +40,18 @@ export default function LoginPage() {
   }
 
   const handle2FAVerification = async (code: string) => {
-    if (!tempUserId) return
+    if (!tempToken) return
 
     setVerifying2FA(true)
     setTwoFAError('')
     try {
       const response = await apiClient.post('/api/auth/verify-2fa', {
-        userId: tempUserId,
+        tempToken,
         code
       })
 
       // Store token and user data
+      localStorage.removeItem('tempToken')
       dispatch(setToken(response.data.token))
       dispatch(setUser(response.data.user))
 
@@ -118,7 +120,8 @@ export default function LoginPage() {
           setShow2FAModal(false)
           setTwoFAError('')
           setTempUser(null)
-          setTempUserId(null)
+          setTempToken(null)
+          localStorage.removeItem('tempToken')
         }}
       />
     </div>

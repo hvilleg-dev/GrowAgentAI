@@ -27,8 +27,24 @@ export interface AppDependencies {
  * The database must already be initialized by the caller: route factories
  * resolve repositories from `AppDataSource` when they are created.
  */
+/**
+ * TRUST_PROXY accepts what Express accepts: a hop count ("1"), "true"/"false", or a
+ * subnet name/list ("loopback", "10.0.0.0/8"). Default "loopback": production runs
+ * behind Caddy on the same host, so the real client IP comes from X-Forwarded-For.
+ * Without this every request would look like it came from 127.0.0.1 and the
+ * per-IP rate limits would be shared by all users.
+ */
+export function parseTrustProxy(value: string | undefined): boolean | number | string {
+  const raw = (value ?? 'loopback').trim();
+  if (raw === 'true') return true;
+  if (raw === 'false') return false;
+  if (/^\d+$/.test(raw)) return Number(raw);
+  return raw;
+}
+
 export function createApp({ providerRouter, crisisDetector, port }: AppDependencies): Express {
   const app: Express = express();
+  app.set('trust proxy', parseTrustProxy(process.env.TRUST_PROXY));
 
   // Middleware
   app.use(Sentry.Handlers.requestHandler());

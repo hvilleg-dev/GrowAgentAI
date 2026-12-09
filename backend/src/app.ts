@@ -17,6 +17,7 @@ import { ProviderRouter } from '@/services/ProviderRouter';
 import { CrisisDetector } from '@/services/CrisisDetector';
 import { buildProviderConfigs } from '@/config/providers';
 import { createApp } from '@/createApp';
+import { assertAuthConfig } from '@/middleware/auth.middleware';
 import logger from '@/utils/logger';
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -29,6 +30,8 @@ async function start() {
     let crisisDetector: CrisisDetector;
 
     try {
+      // Refuse to start in production without a strong JWT_SECRET (see auth.middleware.ts).
+      assertAuthConfig();
       await initializeDatabase();
 
       // (The former `crisis: {enableRegex, enableAI, ...}` router option was never read.)

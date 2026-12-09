@@ -10,24 +10,79 @@ export interface AuthRequest extends Request {
   };
 }
 
-const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-key-change-in-production';
+const MIN_SECRET_LENGTH = 32;
+const DEV_FALLBACK_SECRET = 'dev-secret-key-change-in-production';
+const TWO_FACTOR_PURPOSE = '2fa';
+const TWO_FACTOR_TOKEN_TTL = '5m';
 
+/**
+ * Refuses to run in production without a real signing secret. The development
+ * fallback is public (it is in this repository), so a production server using it
+ * would accept forged tokens. Called at startup and on every signing/verification.
+ */
+export function assertAuthConfig(env: NodeJS.ProcessEnv = process.env): void {
+  if (env.NODE_ENV !== 'production') return;
+  const secret = env.JWT_SECRET;
+  if (!secret || secret === DEV_FALLBACK_SECRET || secret.length < MIN_SECRET_LENGTH) {
+    throw new Error(`JWT_SECRET must be set to a random value of at least ${MIN_SECRET_LENGTH} characters in production`);
+  }
+}
+
+function jwtSecret(): string {
+  assertAuthConfig();
+  return process.env.JWT_SECRET || DEV_FALLBACK_SECRET;
+}
+
+interface TokenPayload {
+  userId: string;
+  email: string;
+  /** Present only on single-purpose tokens (e.g. the 2FA login step). Never on session tokens. */
+  purpose?: string;
+}
+
+/** Session (access) token, valid for 24 hours. */
 export function generateToken(userId: string, email: string): string {
   return jwt.sign(
     { userId, email },
-    JWT_SECRET,
+    jwtSecret(),
     { expiresIn: '24h' }
   );
 }
 
+/**
+ * Short-lived token handed out after the password step when 2FA is enabled.
+ * It only authorises the second factor (verifyTwoFactorToken); verifyToken()
+ * rejects it, so it can never be used as a session.
+ */
+export function generateTwoFactorToken(userId: string, email: string): string {
+  return jwt.sign(
+    { userId, email, purpose: TWO_FACTOR_PURPOSE },
+    jwtSecret(),
+    { expiresIn: TWO_FACTOR_TOKEN_TTL }
+  );
+}
+
+/** Verifies a session token. Single-purpose tokens (such as the 2FA token) are rejected. */
 export function verifyToken(token: string): { userId: string; email: string } {
   try {
-    const decoded = jwt.verify(token, JWT_SECRET) as { userId: string; email: string };
-    return decoded;
+    const decoded = jwt.verify(token, jwtSecret()) as TokenPayload;
+    if (decoded.purpose) {
+      throw new jwt.JsonWebTokenError('Token cannot be used as a session token');
+    }
+    return { userId: decoded.userId, email: decoded.email };
   } catch (error) {
     logger.error('Token verification failed:', error);
     throw error;
   }
+}
+
+/** Verifies the token issued for the second-factor step. Session tokens are rejected. */
+export function verifyTwoFactorToken(token: string): { userId: string; email: string } {
+  const decoded = jwt.verify(token, jwtSecret()) as TokenPayload;
+  if (decoded.purpose !== TWO_FACTOR_PURPOSE) {
+    throw new jwt.JsonWebTokenError('Not a two-factor token');
+  }
+  return { userId: decoded.userId, email: decoded.email };
 }
 
 export function authMiddleware(req: AuthRequest, res: Response, next: NextFunction): void {

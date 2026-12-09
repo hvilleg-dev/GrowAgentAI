@@ -2,6 +2,7 @@ import type { Express } from 'express';
 import request from 'supertest';
 import { AppDataSource, initializeDatabase, closeDatabase } from '@/database/db';
 import { createApp } from '@/createApp';
+import { resetRateLimiters } from '@/middleware/rateLimit';
 import { CrisisDetector } from '@/services/CrisisDetector';
 import type { ProviderRouter } from '@/services/ProviderRouter';
 import type { ChatMessage, LLMResponse } from '@/types/providers';
@@ -64,8 +65,9 @@ export async function closeTestApp(): Promise<void> {
   await closeDatabase();
 }
 
-/** Empties every table (keeps the schema). Call from beforeEach for isolation. */
+/** Empties every table (keeps the schema) and clears rate-limit counters. Call from beforeEach. */
 export async function resetDatabase(): Promise<void> {
+  resetRateLimiters();
   const tables: Array<{ tablename: string }> = await AppDataSource.query(
     "SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'migraciones_typeorm'"
   );
