@@ -1,371 +1,207 @@
 # Testing Guide
 
-Unit, integration, and E2E testing strategy.
+How the tests are organised and how to run them.
 
-## Testing Pyramid
+| Suite | Tool | Where | Needs |
+|-------|------|-------|-------|
+| Backend unit tests | Jest + ts-jest | `backend/tests/unit`, `backend/src/**/__tests__` | nothing |
+| Backend integration tests | Jest + supertest | `backend/tests/integration` | a local PostgreSQL with pgvector (a disposable test database) |
+| Web app tests | Vitest + Testing Library (jsdom) | `frontend/packages/web/src/**/*.test.{ts,tsx}` | nothing |
+| End-to-end tests | Playwright | `frontend/packages/web/e2e` | the web app's dev server and Playwright browsers |
 
-```
-        E2E Tests (5%)
-       /            \
-      /  Integration \
-     /    Tests (25%) \
-    /                   \
-   /     Unit Tests      \
-  / (70% of coverage)     \
- /_________________________\
-```
+## Backend (Jest)
 
-## Unit Tests
+`backend/jest.config.js` defines **two Jest projects**:
 
-### Backend Unit Tests
+- **`unit`** - pure logic with no database and no network: provider routing and configuration, rate limits,
+  authentication helpers, the five-step phase parser.
+- **`integration`** - the real Express application (built by `createApp()`) exercised over HTTP with supertest,
+  against a real PostgreSQL database with pgvector. The AI provider is replaced by an in-process fake, so
+  these tests need no API keys and make no network calls.
+
+Run everything from `backend/`:
+
+| Command | What it does |
+|---------|--------------|
+| `npm test` | Both projects, one after the other (`jest --runInBand`). Needs the test database |
+| `npm run test:unit` | Unit project only. No database |
+| `npm run test:integration` | Integration project only (`--runInBand`). Needs the test database |
+| `npm run test:watch` | Unit project in watch mode |
+| `npm run test:coverage` | Both projects with coverage and the thresholds below |
+| `npm run test:db:up` | Starts a disposable PostgreSQL + pgvector with Docker (see below) |
+| `npm run test:db:down` | Stops and removes that container |
+| `npm run typecheck` | `tsc --noEmit` over the backend sources |
+
+`npm run lint` and `npm run format` (ESLint and Prettier) are defined in `backend/package.json`, but no ESLint
+configuration file is committed yet, so `lint` does not run today. `typecheck` is the static check CI uses.
+
+### The test database
+
+Integration tests **drop and recreate the `public` schema** of the database they connect to, so they must only
+ever run against a disposable database. The harness (`backend/tests/setup/testDatabase.ts`) enforces this:
+
+- It reads **`TEST_DATABASE_URL`** (never `DATABASE_URL`).
+- The host must be local (`localhost`, `127.0.0.1`, `::1`, or `postgres`).
+- The database name must **end in `_test`**.
+- If the database cannot be reached, the run fails with an explanation; tests are never silently skipped.
+
+The easiest way to get a matching database is the compose file in `backend/`:
 
 ```bash
-# Setup
 cd backend
-npm install --save-dev jest @types/jest ts-jest
-
-# Create jest.config.js
-npx jest --init
-
-# Run tests
-npm test
-
-# Watch mode
-npm run test:watch
-
-# Coverage report
-npm run test:coverage
+npm run test:db:up          # PostgreSQL 18 + pgvector on 127.0.0.1:55432, database growagentai_test (data kept in memory)
+npm run test:integration
+npm run test:db:down
 ```
 
-### Example: Service Test
+When `TEST_DATABASE_URL` is not set, the default is the database that `test:db:up` starts:
+`postgresql://postgres:test@127.0.0.1:55432/growagentai_test`.
 
-```typescript
-// backend/src/services/__tests__/goalsService.test.ts
-import { goalsService } from '../goalsService';
-import { prisma } from '../../lib/prisma';
-
-jest.mock('../../lib/prisma');
-
-describe('GoalsService', () => {
-  describe('createGoal', () => {
-    it('should create a goal with valid data', async () => {
-      const mockGoal = {
-        id: '1',
-        title: 'Learn TypeScript',
-        user_id: 'user-1',
-      };
-
-      (prisma.goal.create as jest.Mock).mockResolvedValue(mockGoal);
-
-      const result = await goalsService.createGoal({
-        user_id: 'user-1',
-        title: 'Learn TypeScript',
-      });
-
-      expect(result).toEqual(mockGoal);
-      expect(prisma.goal.create).toHaveBeenCalledWith({
-        data: expect.objectContaining({
-          title: 'Learn TypeScript',
-        }),
-      });
-    });
-
-    it('should throw error with invalid data', async () => {
-      await expect(
-        goalsService.createGoal({
-          user_id: 'user-1',
-          title: '',
-        })
-      ).rejects.toThrow('Title required');
-    });
-  });
-});
-```
-
-### Frontend Unit Tests
+To use your own local PostgreSQL with pgvector instead, create a database whose name ends in `_test` and set:
 
 ```bash
-cd frontend/web
-npm install --save-dev @testing-library/react vitest
-
-# Run tests
-npm test
-
-# Coverage
-npm run test:coverage
+export TEST_DATABASE_URL=postgresql://USER:PASSWORD@localhost:5432/growagentai_test
 ```
 
-### Example: Component Test
+(PowerShell: `$env:TEST_DATABASE_URL = "..."`.)
+
+### Coverage
+
+`npm run test:coverage` writes a report to `backend/coverage/` (text summary in the terminal, plus HTML and
+`json-summary`). `jest.config.js` sets a global threshold of **68% statements, 68% lines, 68% functions and 50%
+branches**, and the run fails if coverage falls below it. The thresholds are a ratchet: they are raised as
+coverage grows and are not lowered to make a build pass. Migrations and `src/scripts` are excluded from coverage.
+
+### Writing backend tests
+
+- Test the real code. An assertion on a value the test declared itself proves nothing.
+- Integration tests use the helpers in `backend/tests/helpers/testApp.ts`:
+  `buildTestApp()` (initialises the test database and builds the real app around a `FakeProviderRouter`),
+  `resetDatabase()` (empties every table, call it in `beforeEach`), `registerUser()` (creates a user through the
+  public API and returns a token) and `bearer(token)`.
+- `FakeProviderRouter` records the prompt context and history it receives, so tests can assert on them.
+
+A minimal integration test looks like this (compare `backend/tests/integration/goals.test.ts`):
 
 ```typescript
-// frontend/web/src/components/__tests__/GoalCard.test.tsx
-import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import GoalCard from '../Goals/GoalCard';
-
-describe('GoalCard', () => {
-  const mockGoal = {
-    id: '1',
-    title: 'Learn TypeScript',
-    progress: 50,
-    status: 'active',
-  };
-
-  it('renders goal correctly', () => {
-    render(<GoalCard goal={mockGoal} />);
-    
-    expect(screen.getByText('Learn TypeScript')).toBeInTheDocument();
-    expect(screen.getByText('50%')).toBeInTheDocument();
-  });
-
-  it('calls onClick when clicked', async () => {
-    const handleClick = jest.fn();
-    render(<GoalCard goal={mockGoal} onClick={handleClick} />);
-    
-    await userEvent.click(screen.getByRole('button'));
-    
-    expect(handleClick).toHaveBeenCalled();
-  });
-});
-```
-
-## Integration Tests
-
-### API Integration Tests
-
-```typescript
-// backend/tests/integration/goals.test.ts
 import request from 'supertest';
-import app from '../../src/server';
+import type { Express } from 'express';
+import { buildTestApp, closeTestApp, resetDatabase, registerUser, bearer, RegisteredUser } from '../helpers/testApp';
 
 describe('Goals API', () => {
-  let token: string;
-  let userId: string;
+  let app: Express;
+  let user: RegisteredUser;
 
   beforeAll(async () => {
-    // Create test user
-    const res = await request(app)
-      .post('/auth/register')
-      .send({
-        email: 'test@example.com',
-        password: 'testpass123',
-      });
-
-    token = res.body.access_token;
-    userId = res.body.user.id;
+    ({ app } = await buildTestApp());
+  });
+  beforeEach(async () => {
+    await resetDatabase();
+    user = await registerUser(app);
+  });
+  afterAll(async () => {
+    await closeTestApp();
   });
 
-  describe('POST /goals', () => {
-    it('should create a goal', async () => {
-      const res = await request(app)
-        .post('/goals')
-        .set('Authorization', `Bearer ${token}`)
-        .send({
-          title: 'Learn TypeScript',
-          description: 'Master the basics',
-        });
-
-      expect(res.status).toBe(201);
-      expect(res.body).toHaveProperty('id');
-      expect(res.body.title).toBe('Learn TypeScript');
-    });
-
-    it('should return 400 for missing title', async () => {
-      const res = await request(app)
-        .post('/goals')
-        .set('Authorization', `Bearer ${token}`)
-        .send({
-          description: 'No title',
-        });
-
-      expect(res.status).toBe(400);
-    });
+  it('rejects a request without a token', async () => {
+    const res = await request(app).get(`/api/goals/${user.id}`);
+    expect(res.status).toBe(401);
   });
 
-  describe('GET /goals', () => {
-    it('should list user goals', async () => {
-      const res = await request(app)
-        .get('/goals')
-        .set('Authorization', `Bearer ${token}`);
-
-      expect(res.status).toBe(200);
-      expect(Array.isArray(res.body)).toBe(true);
-    });
+  it('lists the goals of the signed-in user', async () => {
+    const res = await request(app).get(`/api/goals/${user.id}`).set(bearer(user.token));
+    expect(res.status).toBe(200);
   });
 });
 ```
 
-## End-to-End Tests
+See `backend/tests/README.md` for the same rules next to the tests.
 
-### E2E with Playwright
+## Web app (Vitest)
 
-```bash
-# Install
-npm install --save-dev @playwright/test
-
-# Create playwright.config.ts
-npx playwright install
-```
-
-### Example: E2E Scenario
-
-```typescript
-// frontend/e2e/goals.spec.ts
-import { test, expect } from '@playwright/test';
-
-test.describe('Goal Workflow', () => {
-  test('should create and track a goal', async ({ page }) => {
-    // Login
-    await page.goto('http://localhost:3000');
-    await page.fill('[data-testid="email"]', 'demo@growagentai.com');
-    await page.fill('[data-testid="password"]', 'demo123456');
-    await page.click('[data-testid="login-button"]');
-    await page.waitForNavigation();
-
-    // Create goal
-    await page.click('[data-testid="new-goal"]');
-    await page.fill('[data-testid="goal-title"]', 'Learn TypeScript');
-    await page.fill('[data-testid="goal-description"]', 'Become proficient');
-    await page.click('[data-testid="save-goal"]');
-
-    // Verify goal created
-    await expect(page.locator('text=Learn TypeScript')).toBeVisible();
-
-    // Start coaching session
-    await page.click('[data-testid="start-session"]');
-    
-    // Send message
-    await page.fill('[data-testid="chat-input"]', 'How do I start?');
-    await page.click('[data-testid="send-button"]');
-
-    // Verify response
-    await expect(page.locator('text=Great!')).toBeVisible({ timeout: 5000 });
-  });
-});
-```
-
-### Run E2E Tests
+From `frontend/packages/web`:
 
 ```bash
-# Headed mode (see browser)
-npm run test:e2e
-
-# Headless
-npm run test:e2e -- --headed=false
-
-# Single file
-npm run test:e2e goals.spec.ts
-
-# Debug
-npm run test:e2e -- --debug
+npm install
+npm test                    # Vitest in watch mode
+npm test -- --run           # a single run, then exit (use this in scripts)
+npm run test:ui             # Vitest UI in the browser
 ```
 
-## Coverage Goals
+Tests live next to the code as `*.test.ts` / `*.test.tsx` (mostly in `__tests__` folders) and run in jsdom with
+Testing Library; the shared setup is `src/test/setup.ts` and the configuration is `vitest.config.ts`.
 
-| Type | Target |
-|------|--------|
-| Unit Tests | 80%+ |
-| Integration Tests | 60%+ |
-| E2E Tests | Core workflows |
-| Overall | 70%+ |
-
-## CI/CD Integration
-
-### GitHub Actions
-
-```yaml
-# .github/workflows/test.yml
-name: Tests
-
-on: [push, pull_request]
-
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    
-    services:
-      postgres:
-        image: postgres:14
-        env:
-          POSTGRES_PASSWORD: postgres
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-
-    steps:
-      - uses: actions/checkout@v3
-      
-      - name: Setup Node
-        uses: actions/setup-node@v3
-        with:
-          node-version: 18
-      
-      - name: Install dependencies
-        run: npm ci
-      
-      - name: Run linter
-        run: npm run lint
-      
-      - name: Run tests
-        run: npm run test:coverage
-      
-      - name: Upload coverage
-        uses: codecov/codecov-action@v3
-```
-
-## Testing Best Practices
-
-1. **Test behavior, not implementation**
-2. **Use descriptive test names**
-3. **Arrange-Act-Assert pattern**
-4. **Mock external dependencies**
-5. **Test edge cases**
-6. **Keep tests focused**
-7. **Run tests before commits**
-
-## Debug Tests
+For a type check of the web app:
 
 ```bash
-# Node debugger
-node --inspect-brk ./node_modules/.bin/jest --runInBand
-
-# VS Code debugger
-# .vscode/launch.json:
-{
-  "type": "node",
-  "request": "launch",
-  "program": "${workspaceFolder}/node_modules/.bin/jest",
-  "args": ["--runInBand"]
-}
+npx tsc --noEmit -p tsconfig.app.json
 ```
 
-## Performance Testing
+## End-to-end tests (Playwright)
 
-```typescript
-// backend/tests/performance/large-dataset.test.ts
-test('should handle 1000 goals efficiently', async () => {
-  const start = performance.now();
-  
-  const goals = await prisma.goal.findMany({
-    where: { user_id: userId },
-    take: 1000,
-  });
-  
-  const duration = performance.now() - start;
-  
-  expect(duration).toBeLessThan(500); // Must complete in 500ms
-  expect(goals).toHaveLength(1000);
-});
+From `frontend/packages/web`:
+
+```bash
+npx playwright install      # once: downloads the browsers
+npm run e2e                 # runs the specs in ./e2e
+npm run e2e:ui              # Playwright UI
+npm run e2e:headed          # visible browser
+npm run e2e:debug           # step-by-step debugger
+```
+
+- `playwright.config.ts` starts the web app with `npm run dev` on http://localhost:5173 if it is not already
+  running, and runs the specs in three projects: desktop Chrome, a Pixel 5 profile and an iPhone 12 profile.
+- Set `E2E_URL` to point the tests at another address.
+- The current spec is `e2e/ux-audit.spec.ts`, which checks the login page and the responsive layout.
+- HTML reports, screenshots and traces are written under `playwright-report/`, `screenshots/` and
+  `test-results/` in that folder.
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on pushes and pull requests to `main` and `develop`. The `backend` job runs on
+Node 18 and Node 22, with a `pgvector/pgvector:pg18` service container and `TEST_DATABASE_URL` pointing at it:
+
+1. Install dependencies with pnpm and `--frozen-lockfile`.
+2. `typecheck`.
+3. `test:coverage` (unit and integration projects, with the coverage thresholds).
+4. `build`.
+5. A smoke test: starts the compiled server (`node start.js`) and checks that `/health` answers `"status":"ok"`.
+
+Other workflows: `security-scan.yml` (dependency audit of the backend's production dependencies and a secret
+scan), `deploy-lint.yml` (shellcheck for the files in `deploy/`) and `release.yml` (desktop installers, started
+by hand). The web app's Vitest and Playwright suites are run locally.
+
+## Best practices
+
+1. Test behavior, not implementation.
+2. Use descriptive test names.
+3. Keep tests focused (arrange, act, assert).
+4. Mock external dependencies (the AI providers are faked in the integration tests).
+5. Cover edge cases and error responses, not only the happy path.
+6. Run `npm run typecheck` and the unit tests before committing; run the integration tests when you change
+   routes, controllers or migrations.
+
+## Debugging a test
+
+```bash
+cd backend
+# run one unit test file
+npx jest tests/unit/providersConfig.test.ts --selectProjects unit
+
+# run one integration test file (needs the test database)
+npx jest tests/integration/health.test.ts --selectProjects integration --runInBand
+
+# attach the Node inspector
+node --inspect-brk node_modules/jest/bin/jest.js --selectProjects unit --runInBand
 ```
 
 ## References
 
-- [Jest Docs](https://jestjs.io/)
-- [React Testing Library](https://testing-library.com/)
-- [Playwright Docs](https://playwright.dev/)
-- [Supertest Docs](https://github.com/visionmedia/supertest)
+- [Jest](https://jestjs.io/)
+- [Supertest](https://github.com/ladjs/supertest)
+- [Vitest](https://vitest.dev/)
+- [Testing Library](https://testing-library.com/)
+- [Playwright](https://playwright.dev/)
 
 ---
 

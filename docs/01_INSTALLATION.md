@@ -1,273 +1,216 @@
 # GrowAgentAI - Installation Guide
 
-Complete step-by-step installation for all platforms.
+How to set up GrowAgentAI for local development. Production runs differently (a systemd unit behind a reverse
+proxy, not Docker): see [Deployment](08_DEPLOYMENT.md) and [`deploy/README.md`](../deploy/README.md).
 
 ## Prerequisites
 
-### For Docker (Recommended)
-- Docker 20.10+
-- Docker Compose 2.0+
-- 4GB RAM minimum
-- 10GB disk space
+- **Git**
+- **Node.js 18 or newer** (CI tests Node 18 and 22) and **npm 9+**. pnpm also works: the repository's lockfile
+  is pnpm's (`pnpm-lock.yaml`), and CI and production install with pnpm 10 and `--frozen-lockfile`. With npm,
+  dependency versions are resolved fresh.
+- **PostgreSQL with the [pgvector](https://github.com/pgvector/pgvector) extension.** Production and CI use
+  PostgreSQL 18. Use pgvector 0.5 or newer (a migration creates an HNSW index). A free
+  [Neon](https://neon.tech) database also works.
+- **An OpenAI API key.** It is required for the coach's replies and for the embeddings used by knowledge retrieval.
+  An Anthropic key is optional.
+- **Docker** is only needed if you want the disposable test database described in the [Testing Guide](07_TESTING.md).
 
-**Install Docker:**
-- [macOS/Windows/Linux](https://docs.docker.com/get-docker/)
-
-### For Manual Setup
-- Node.js 18+ ([download](https://nodejs.org/))
-- PostgreSQL 14+ ([download](https://www.postgresql.org/download/)) OR Oracle Database
-- npm or yarn package manager
-- 2GB RAM
-
-## Option 1: Docker Setup (Recommended)
-
-### Step 1: Clone Repository
+## Step 1: Clone the repository
 
 ```bash
-git clone https://github.com/[usuario]/growagentai.git
-cd growagentai
+git clone https://github.com/hvilleg-dev/GrowAgentAI.git
+cd GrowAgentAI
 ```
 
-### Step 2: Create Environment File
+## Step 2: Prepare the database
+
+Create an empty PostgreSQL database that has the `vector` extension available. You do not create tables by
+hand: the schema is created by migrations (see [Migrations](#migrations)).
+
+### Option A: Neon
+
+Create a project at [neon.tech](https://neon.tech) and copy its connection string. It looks like
+`postgresql://USER:PASSWORD@HOST/DBNAME?sslmode=require`; use it as `DATABASE_URL` exactly as Neon gives it.
+
+### Option B: local PostgreSQL
+
+Install PostgreSQL and the pgvector extension (see the pgvector README for your platform), then:
 
 ```bash
-# Copy template
-cp .env.example .env
-
-# Edit with your values
-nano .env              # Linux/macOS
-# or
-notepad .env           # Windows
-```
-
-**Required variables:**
-```env
-# API Keys
-ANTHROPIC_API_KEY=your_key_here           # From https://console.anthropic.com/
-OPENAI_API_KEY=your_key_here              # For embeddings (optional)
-
-# Database (PostgreSQL - default)
-DATABASE_URL=postgresql://user:password@localhost:5432/growagentai
-
-# OR Oracle Database
-DATABASE_URL=oracle://user:password@localhost:1521/XE
-
-# Application
-PORT=3000
-NODE_ENV=development
-JWT_SECRET=generate_random_string_here
-
-# Database Admin (for initialization)
-DB_USER=postgres
-DB_PASSWORD=your_secure_password
-DB_ROOT_PASSWORD=root_password
-```
-
-### Step 3: Start Services
-
-```bash
-# Start all services (database, backend, frontend)
-docker compose up -d
-
-# Watch logs
-docker compose logs -f
-
-# Wait for "Server running on http://localhost:3000"
-```
-
-### Step 4: Initialize Database
-
-```bash
-# Run migrations
-docker compose exec backend npm run migrate
-
-# Seed demo data (optional)
-docker compose exec backend npm run seed
-```
-
-### Step 5: Access Application
-
-- **Web UI:** http://localhost:3000
-- **API:** http://localhost:3001
-- **Database UI (pgAdmin):** http://localhost:5050
-
-**Login (if seed ran):**
-- Email: demo@growagentai.com
-- Password: demo123456
-
-## Option 2: Manual Setup
-
-### Step 1: Clone & Install Backend
-
-```bash
-git clone https://github.com/[usuario]/growagentai.git
-cd growagentai/backend
-
-# Install dependencies
-npm install
-
-# Create database
 createdb growagentai
-
-# Setup environment
-cp .env.example .env
-# Edit .env with your database URL
-
-# Run migrations
-npm run migrate
-
-# Seed demo data
-npm run seed
-
-# Start backend server
-npm run dev
-# Backend will run on http://localhost:3001
+psql growagentai -c "CREATE EXTENSION IF NOT EXISTS vector;"
 ```
 
-### Step 2: Install Frontend
+Your `DATABASE_URL` will be similar to `postgresql://user:password@localhost:5432/growagentai`.
+
+## Step 3: Configure and install the backend
+
+All backend commands run from `backend/`.
 
 ```bash
-cd ../frontend/web
-
-# Install dependencies
-npm install
-
-# Setup environment
-cp .env.example .env
-# Edit .env with API URL: http://localhost:3001
-
-# Start development server
-npm run dev
-# Frontend will run on http://localhost:3000
-```
-
-### Step 3: Verify Setup
-
-```bash
-# Check backend health
-curl http://localhost:3001/health
-
-# Check frontend
-open http://localhost:3000
-```
-
-## Database Configuration
-
-### PostgreSQL (Default)
-
-```bash
-# If using manual setup, create database
-createdb growagentai
-
-# Connect and verify
-psql growagentai -c "SELECT version();"
-
-# Run migrations
-npm run migrate
-
-# Seed data
-npm run seed
-```
-
-### Oracle Database
-
-```bash
-# Update .env
-DATABASE_URL=oracle://user:password@localhost:1521/XE
-
-# Install Oracle client (if needed)
-npm install oracledb
-
-# Run migrations
-npm run migrate
-```
-
-## Environment Variables Reference
-
-```env
-# === API Keys ===
-ANTHROPIC_API_KEY=sk-ant-xxxxx              # Required - Claude API
-OPENAI_API_KEY=sk-xxxxx                     # Optional - Embeddings
-
-# === Database ===
-DATABASE_URL=postgresql://...               # Required
-DB_USER=postgres                            # For Docker setup
-DB_PASSWORD=secure_password                 # For Docker setup
-DB_ROOT_PASSWORD=root_password              # For Docker setup
-
-# === Application ===
-PORT=3000                                   # Web port
-API_PORT=3001                               # API port
-NODE_ENV=development|production             # Environment
-JWT_SECRET=your_secret_key_here             # Must be 32+ chars
-
-# === Features ===
-ENABLE_OAUTH=true                           # Google/GitHub login
-ENABLE_WEBHOOKS=true                        # External integrations
-ENABLE_ANALYTICS=true                       # Usage tracking
-
-# === Email (Optional) ===
-SMTP_HOST=smtp.gmail.com
-SMTP_PORT=587
-SMTP_USER=your_email@gmail.com
-SMTP_PASSWORD=your_app_password
-SMTP_FROM=noreply@growagentai.com
-
-# === Monitoring (Optional) ===
-SENTRY_DSN=https://xxxxx@sentry.io/xxxxx
-DATADOG_API_KEY=xxxxx
-```
-
-## Troubleshooting Installation
-
-### "Port already in use"
-```bash
-# Change port in .env
-PORT=3001
-docker compose up -d
-```
-
-### "Database connection failed"
-```bash
-# Check database is running
-docker compose logs database
-
-# Wait 30 seconds and retry
-sleep 30
-docker compose exec backend npm run migrate
-```
-
-### "Cannot connect to Docker daemon"
-```bash
-# Ensure Docker is running
-# Restart Docker Desktop on macOS/Windows
-# Or: systemctl restart docker (Linux)
-```
-
-### "Module not found errors"
-```bash
-# Reinstall dependencies
 cd backend
-rm -rf node_modules package-lock.json
-npm install
+npm install                    # or: pnpm install
 
-cd ../frontend/web
-rm -rf node_modules package-lock.json
-npm install
+cp .env.example .env           # Windows PowerShell: Copy-Item .env.example .env
 ```
 
-## Next Steps
+The backend reads **`backend/.env`** only (it is loaded from the folder where you start the server). A file
+named `.env.local` is not read. `.env` is ignored by git; never commit it.
 
-- [Quick Start](02_QUICK_START.md) - Get running in 60 seconds
-- [Architecture](03_ARCHITECTURE.md) - Understand the system
-- [Architecture](03_ARCHITECTURE.md) - System design
-- [Deployment](08_DEPLOYMENT.md) - Deploy to production
+Open `backend/.env` and set at least:
 
-## Getting Help
+| Variable | What to put |
+|----------|-------------|
+| `DATABASE_URL` | The connection string from Step 2 |
+| `JWT_SECRET` | A long random string: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` |
+| `OPENAI_API_KEY` | Your OpenAI key (needed for chat) |
 
-- **Issues?** Check [Troubleshooting](12_TROUBLESHOOTING.md)
-- **Questions?** See [FAQ](11_FAQ.md)
-- **Need support?** Join [Discord](https://discord.gg/growagentai)
+`CORS_ORIGIN` is already `http://localhost:5173` in the template, which is the address of the web app's
+dev server. The complete list of variables is in [Environment variables](#environment-variables).
+
+## Step 4: Start the backend
+
+```bash
+npm run dev
+```
+
+`npm run dev` starts the API with ts-node (no build step). On start it connects to the database and applies any
+pending migrations. A healthy start prints lines like:
+
+```
+✅ Database initialized
+✅ Applied 2 migration(s): ...        (or: Database schema is up to date)
+✅ GrowAgentAI Backend running on http://localhost:3000
+```
+
+Check it from another terminal:
+
+```bash
+curl http://localhost:3000/health
+# {"status":"ok", ...}
+```
+
+The backend listens on **port 3000** (`PORT`) and binds to `localhost`, so it is reachable only from the
+same machine.
+
+## Step 5: Start the web app
+
+In a second terminal:
+
+```bash
+cd frontend/packages/web
+```
+
+Create the file `frontend/packages/web/.env.development.local` with this single line, so the dev server
+talks to your local backend (this file overrides `.env.development` and is ignored by git):
+
+```env
+VITE_API_URL=http://localhost:3000
+```
+
+Then install and run:
+
+```bash
+npm install                    # if npm reports peer-dependency conflicts: npm install --legacy-peer-deps
+npm run dev
+```
+
+The web app is served at **http://localhost:5173**. Open it, choose to register, and create your own user.
+There is no pre-created demo account.
+
+## Migrations
+
+The database schema changes only through TypeORM migrations. Run these from `backend/`:
+
+```bash
+npm run migrate:status     # lists applied and pending migrations; changes nothing
+npm run migrate            # applies pending migrations (all in one transaction)
+npm run migrate:revert     # reverts only the LAST applied migration
+```
+
+- Pending migrations are also applied automatically when the server starts. Set `DB_RUN_MIGRATIONS=false` in
+  `backend/.env` to connect without migrating.
+- The first migration (the baseline) cannot be reverted.
+- Take a database backup or snapshot before running `migrate` or `migrate:revert` against a database that holds
+  real data.
+
+## Knowledge base (optional)
+
+Coaching knowledge is retrieved from a `knowledge_chunks` table in PostgreSQL. The source corpus is not
+distributed in this repository. If you have one, load it manually from `backend/`:
+
+```bash
+npm run seed:kb
+```
+
+- Set `GROW_KB_SOURCE_PATH` (a folder with `es/` and `en/` subfolders), `OPENAI_API_KEY` and `DATABASE_URL` as
+  environment variables of the shell that runs the command: the script reads the process environment and
+  does not load `backend/.env` itself.
+- The script calls OpenAI to create the embeddings.
+- It is a maintenance task, not part of setup. Never run it against a production database without a backup.
+
+`npm run seed` does not exist as a working command, and no sample users are created.
+
+## Environment variables
+
+Backend (`backend/.env`; the template is [`backend/.env.example`](../backend/.env.example)):
+
+| Variable | Default | Notes |
+|----------|---------|-------|
+| `DATABASE_URL` | none | **Required.** PostgreSQL connection string |
+| `JWT_SECRET` | none | Signs login tokens. **Required in production**: with `NODE_ENV=production` the server refuses to start unless it has at least 32 characters |
+| `OPENAI_API_KEY` | none | **Required for chat** and for retrieval embeddings |
+| `OPENAI_MODEL` | `gpt-6-luna` | Primary chat model |
+| `OPENAI_REASONING_EFFORT` | `none` | Reasoning effort for the primary model |
+| `OPENAI_MAX_COMPLETION_TOKENS` | `2048` | Maximum tokens per reply |
+| `OPENAI_FALLBACK_MODEL` | `gpt-5.6-luna` | Second OpenAI model, tried when the primary fails. An empty value disables it |
+| `OPENAI_FALLBACK_REASONING_EFFORT` | `none` | Reasoning effort for the fallback model |
+| `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | none | Optional. Anthropic is used only when **both** are set |
+| `PORT` | `3000` | API port |
+| `NODE_ENV` | `development` | `development`, `production` or `test` |
+| `LOG_LEVEL` | `info` | `error`, `warn`, `info` or `debug` |
+| `CORS_ORIGIN` | none | One extra allowed browser origin (`http://localhost:3000`, `http://localhost:5173` and the project's own deployed addresses are always allowed) |
+| `TRUST_PROXY` | `loopback` | Where the client IP comes from when the API runs behind a reverse proxy that sends `X-Forwarded-For` (a hop count such as `1`, `true`/`false`, or a subnet) |
+| `RATE_LIMIT_IP_PER_MINUTE` | `300` | Requests per client IP per minute |
+| `RATE_LIMIT_USER_PER_MINUTE` | `120` | Requests per signed-in user per minute |
+| `CHAT_MAX_PER_MINUTE` | `10` | Chat messages per user per minute |
+| `CHAT_MAX_PER_DAY` | `200` | Chat messages per user per 24 hours |
+| `DB_RUN_MIGRATIONS` | on | Set to `false` to skip the automatic migration at startup |
+| `SENTRY_DSN` | none | Optional error tracking |
+| `GROW_PROMPTS_PATH` | `backend/base_conocimientos` | Folder with `system_prompt_es.md` / `system_prompt_en.md` |
+| `GROW_KB_SOURCE_PATH` | none | Source corpus for the manual `seed:kb` script only |
+
+`backend/.env.example` also lists GitHub OAuth and `FRONTEND_URL` entries; the current backend code does not
+read them, so they can be left as they are.
+
+Web app (`frontend/packages/web`; see its `.env.example`):
+
+| Variable | Notes |
+|----------|-------|
+| `VITE_API_URL` | Backend address. For local development: `http://localhost:3000` in `.env.development.local` |
+| `VITE_SENTRY_DSN` | Optional |
+| `VITE_APP_NAME`, `VITE_APP_VERSION` | Display metadata |
+
+## Docker files
+
+The repository contains a `Dockerfile` and `docker-compose*.yml` files. They are not the supported way to
+run GrowAgentAI: the backend binds to `localhost`, so a port published from a container is not reachable from
+outside it, and production does not use Docker. Use the steps above for development. The only Docker file
+this documentation relies on is `backend/docker-compose.test.yml`, which starts a disposable test database
+(see the [Testing Guide](07_TESTING.md)).
+
+## Having trouble?
+
+See [Troubleshooting](12_TROUBLESHOOTING.md) for the common problems (database connection, missing pgvector,
+port in use, CORS, chat not answering).
+
+## Next steps
+
+- [Quick Start](02_QUICK_START.md) - the commands on one page
+- [Architecture](03_ARCHITECTURE.md) - how the system fits together
+- [Testing Guide](07_TESTING.md) - run the test suites
+- [Deployment](08_DEPLOYMENT.md) - how production is deployed
 
 ---
 

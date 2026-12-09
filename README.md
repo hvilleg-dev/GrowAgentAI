@@ -7,169 +7,101 @@
 
 **A conversational AI coaching platform that turns the GROW framework into a simple five-step personal growth journey.**
 
-**Version:** 2.0.0 | **Release Date:** Nov 5, 2026  
-**Status:** ✅ Production Ready  
+**Version:** 2.0.0  
+**Status:** running in production; security hardening and new features are in progress (see [CHANGELOG.md](CHANGELOG.md) and [SECURITY.md](SECURITY.md))  
 **English** | [Español](./docs/README_es.md)
 
-### 🌟 v2.0 Highlights
-- 🤖 **Multi-Provider LLM**: Claude + OpenAI (flexible 1+ providers)
-- 🚨 **Crisis Detection**: 3-layer approach (99-95% confidence)
-- 🏗️ **Production Backend**: TypeScript + TypeORM + PostgreSQL
-- 🔒 **Security First**: 100/100 security score, zero secrets
-- ⚡ **99.9% Uptime**: Automatic fallback + redundancy
-- 📊 **Cost Tracking**: Per-provider token & cost analytics
+### What it does
+- Conversational coaching sessions guided by the GROW framework, shown as five steps with phase tracking
+- Goals with structured GROW context (reality, options, will)
+- Session timer with inactivity pause and a 45-minute limit
+- Two-factor authentication (TOTP), optional per user
+- Bilingual interface: Spanish and English
+- Crisis detection (keyword based) with escalation messaging
+- Knowledge retrieval (RAG) from PostgreSQL + pgvector
 
-### Core Features
-- 🎯 ICF (International Coach Federation) methodology
-- 🌍 Bilingual: Spanish + English
-- 📱 Multiplataform: Web, Windows, Mac, iOS, Android
-- 🔒 GDPR + CCPA compliant
-- 🎨 UX designed for clarity and engagement
+### AI providers
+OpenAI is the primary provider (`gpt-6-luna` by default) with a second OpenAI model as automatic fallback
+(`gpt-5.6-luna`). Anthropic Claude is optional and is only registered when both `ANTHROPIC_API_KEY` and
+`ANTHROPIC_MODEL` are set. Models and reasoning effort are configured through environment variables
+(see `backend/.env.example` and `backend/src/config/providers.ts`). Streaming responses are not implemented.
 
-## 🚀 Quick Start
+## 🚀 Quick Start (local development)
 
 ### Prerequisites
-- Docker & Docker Compose (recommended)
-- OR: Node.js 18+, PostgreSQL 14+
-- Anthropic API key (Claude)
+- Node.js 18 or newer (CI runs 18 and 22)
+- PostgreSQL with the [pgvector](https://github.com/pgvector/pgvector) extension (production and CI use PostgreSQL 18), or a free [Neon](https://neon.tech) database
+- An OpenAI API key (needed for chat)
 
-### With Docker (Recommended)
+### Run it
 
 ```bash
-# Clone repository
-git clone https://github.com/[usuario]/growagentai.git
-cd growagentai
+git clone https://github.com/hvilleg-dev/GrowAgentAI.git
+cd GrowAgentAI/backend
 
-# Setup environment
-cp .env.example .env
+cp .env.example .env        # the backend only reads backend/.env
+# edit .env: DATABASE_URL, JWT_SECRET, OPENAI_API_KEY (CORS_ORIGIN already allows the Vite dev server)
 
-# Edit .env with your API keys and database credentials
-# nano .env   (Linux/Mac)
-# notepad .env (Windows)
+npm install                 # pnpm also works; the lockfile is pnpm's
+npm run dev                 # API on http://localhost:3000 (pending migrations are applied at startup)
 
-# Start services
-docker compose up -d
-
-# Wait 30 seconds for database initialization
-sleep 30
-
-# Access application
-# Web: http://localhost:3000
-# API: http://localhost:3001
+# in another terminal
+cd ../frontend/packages/web
+echo 'VITE_API_URL=http://localhost:3000' > .env.development.local   # overrides .env.development
+npm install
+npm run dev                 # web app on http://localhost:5173
 ```
 
-### Manual Installation
+Details, troubleshooting and the other commands: [Installation Guide](docs/01_INSTALLATION.md).
+Production is **not** deployed with Docker: it runs as a systemd user unit behind Caddy; see [`deploy/README.md`](deploy/README.md).
 
-See [Installation Guide](docs/01_INSTALLATION.md) for step-by-step instructions without Docker.
-
-For the simplified coaching method, see [Five-step coaching method](docs/COACHING_METHOD_5_STEPS.md). For the current implementation audit and next progress-engine design, see [implementation audit](docs/IMPLEMENTATION_AUDIT_ES.md) and [progress engine specification](docs/PROGRESS_ENGINE_SPEC.md).
+For the simplified coaching method, see [Five-step coaching method](docs/COACHING_METHOD_5_STEPS.md).
 
 ## 📚 Documentation
 
-### Quick Start & Setup
 | Document | Purpose |
 |----------|---------|
-| [**Quickstart (60 sec)**](docs/02_QUICK_START.md) | Get running in under a minute |
-| [**Full Installation**](docs/01_INSTALLATION.md) | Detailed setup for all platforms |
-
-### v2.0 Backend Implementation (NEW!)
-| Document | Purpose |
-|----------|---------|
-| [**PASO 2: Setup Repo**](PASO_2_SETUP_REPO.md) | Repository structure & config |
-| [**PASO 3A: Types + Constants**](PASO_3A_TYPES_CONSTANTS.md) | TypeScript types & GROW framework |
-| [**PASO 3B: Errors + Utils**](PASO_3B_ERRORS_UTILS.md) | Error classes, logging, validation |
-| [**PASO 3C: Database**](PASO_3C_DATABASE.md) | ORM entities & migrations |
-| [**PASO 3D: Providers**](PASO_3D_PROVIDERS_COMPLETE.md) | Claude + OpenAI implementation |
-| [**PASO 4: Deployment**](PASO_4_DEPLOYMENT.md) | Docker, CI/CD, monitoring |
-| [**Security Check**](SECURITY_FINAL_CHECK.md) | 100/100 security validation |
-| [**Executive Summary**](RESUMEN_EJECUTIVO_COMPLETO.md) | Complete overview |
-
-### System Documentation
-| Document | Purpose |
-|----------|---------|
-| [**Architecture**](docs/03_ARCHITECTURE.md) | System design & components |
-| [**API Reference**](docs/04_API_REFERENCE.md) | Backend endpoints & webhooks |
-| [**Frontend Guide**](docs/05_FRONTEND.md) | UI components & design system |
-| [**Database Schema**](docs/06_DATABASE.md) | TypeORM models & relationships |
-| [**Testing Guide**](docs/07_TESTING.md) | Unit, integration & E2E tests |
-| [**Deployment**](docs/08_DEPLOYMENT.md) | Deploy to AWS, Azure, GCP, VPS |
-| [**Security Hardening**](docs/09_SECURITY.md) | Security best practices |
-| [**Compliance**](docs/10_COMPLIANCE.md) | GDPR, CCPA, data privacy |
-| [**FAQ**](docs/11_FAQ.md) | Common questions answered |
-| [**Troubleshooting**](docs/12_TROUBLESHOOTING.md) | Common issues & fixes |
-| [**Roadmap**](docs/13_ROADMAP.md) | Future features & vision |
+| [**Start here**](docs/00_START_HERE.md) | Orientation and reading order |
+| [**Quick start**](docs/02_QUICK_START.md) | Shortest path to a running local copy |
+| [**Installation**](docs/01_INSTALLATION.md) | Local setup step by step |
+| [**Architecture**](docs/03_ARCHITECTURE.md) | System design and components |
+| [**API reference**](docs/04_API_REFERENCE.md) | Backend endpoints |
+| [**Frontend guide**](docs/05_FRONTEND.md) | Web app structure |
+| [**Database**](docs/06_DATABASE.md) | Tables, migrations, seeding |
+| [**Testing**](docs/07_TESTING.md) | Unit, integration and frontend tests |
+| [**Deployment**](docs/08_DEPLOYMENT.md) and [`deploy/`](deploy/README.md) | How production is deployed |
+| [**Security notes**](docs/09_SECURITY.md) | Security practices (the policy is [SECURITY.md](SECURITY.md)) |
+| [**Compliance status**](docs/10_COMPLIANCE.md) | What is and is not in place |
+| [**FAQ**](docs/11_FAQ.md) | Common questions |
+| [**Troubleshooting**](docs/12_TROUBLESHOOTING.md) | Common issues and fixes |
+| [**Roadmap**](docs/13_ROADMAP.md) | Direction |
 | [**Five-step method**](docs/COACHING_METHOD_5_STEPS.md) | User-facing coaching flow |
-| [**Progress engine**](docs/PROGRESS_ENGINE_SPEC.md) | Milestones, commitments, and measurable progress |
-
-## ✨ Features
-
-### v2.0 Backend Engine (NEW!)
-- ✅ **Multi-Provider LLM Router**: Claude + OpenAI with automatic routing
-- ✅ **Flexible Configuration**: Works with 1+ providers (99% to 99.9% uptime)
-- ✅ **3-Layer Crisis Detection**: Regex + AI + manual (95%+ confidence)
-- ✅ **TypeScript Backend**: Type-safe, strict mode compliant
-- ✅ **PostgreSQL + pgvector**: ACID compliance + embeddings/RAG support
-- ✅ **Cost & Token Tracking**: Per-provider analytics and budgeting
-- ✅ **Production Ready**: Docker, CI/CD, monitoring, security hardened
-
-### Core Coaching Engine
-- ✅ Conversational AI coaching powered by Claude + OpenAI
-- ✅ Five-step coaching journey based on GROW with visual phase indicators
-- ✅ Goal creation and structured GROW context
-- 🧭 Five-step phase tracking in coaching sessions
-- 📝 Milestone-based progress analytics: specified as a next implementation phase
-- ✅ Session history & notes
-- ✅ Multi-language support (ES/EN)
-- ✅ Crisis detection and escalation
-
-### Knowledge Base / RAG
-- 📚 **22 coaching framework documents** (11 Spanish + 11 English source documents)
-- 🎯 C.O.A.C.H. model (Ortiz & Webb)
-- ❓ 400+ coaching questions (McPheat)
-- 🏆 ICF best practices (Brooks & Vogt)
-- 👔 Leadership questions (Posner)
-- 🧠 Critical thinking prompts (Elder & Paul)
-- 👨‍👩‍👧‍👦 Youth & family coaching guides
-- 💼 Real-world case studies
-
-### Platform Features
-- 🌐 Web application (React 18)
-- 💻 Desktop apps (Windows, Mac via Electron)
-- 📱 Mobile apps (iOS, Android via React Native)
-- 🔐 End-to-end encryption support
-- 🌍 Multi-language (Spanish, English)
-- ♿ WCAG 2.1 AA accessibility
-- 🎨 Dark mode & light mode
+| [**Progress engine**](docs/PROGRESS_ENGINE_SPEC.md) | Milestones, commitments and measurable progress (specification) |
 
 ## 🏗️ Technology Stack
 
-### Backend (v2.0)
-- **Runtime:** Node.js 18+ with TypeScript (strict mode)
-- **Framework:** Express.js
-- **ORM:** TypeORM (database-agnostic)
-- **Databases:** PostgreSQL 16 + pgvector (embeddings)
-- **AI Providers:** Anthropic Claude API + OpenAI
-- **Auth:** JWT + OAuth 2.0
-- **Cache:** Redis
-- **Queue:** Bull
-- **Logging:** Winston (file rotation + Sentry)
-- **Validation:** Joi (all inputs)
-- **Security:** Helmet, rate limiting, CORS
+### Backend
+- **Runtime:** Node.js 18+ with TypeScript
+- **Framework:** Express
+- **ORM:** TypeORM; schema changes only through migrations
+- **Database:** PostgreSQL + pgvector (embeddings / RAG)
+- **AI providers:** OpenAI (primary and fallback); Anthropic Claude optional
+- **Auth:** JWT session tokens (24 h), scrypt password hashing, optional TOTP two-factor authentication
+- **Logging / errors:** Winston and Sentry (optional)
+- **Validation:** Joi (authentication routes; not yet applied everywhere)
+- **Security middleware:** Helmet, CORS allow-list, rate limiting
 
 ### Frontend
-- **Web:** React 18 + Vite + TailwindCSS
-- **Desktop:** Electron (Chromium-based)
-- **Mobile:** React Native + Expo
-- **UI Components:** Headless UI + Radix UI
-- **State:** Redux + Redux Thunk
-- **API Client:** React Query + Axios
+- **Web:** React 18 + Vite + TailwindCSS (`frontend/packages/web`)
+- **Desktop:** Electron package (`frontend/packages/desktop`)
+- **UI components:** Headless UI + Radix UI
+- **State and data:** Redux Toolkit, React Query, Axios
+- **Tests:** Vitest and Testing Library (unit), Playwright (end to end)
 
 ### Infrastructure
-- **Containerization:** Docker + Docker Compose
-- **CI/CD:** GitHub Actions
-- **Monitoring:** Sentry + DataDog
-- **CDN:** CloudFront (optional)
-- **Deployment:** Docker, Kubernetes-ready
+- **Backend host:** Oracle VM, systemd user unit, Caddy reverse proxy (HTTPS), Neon Postgres
+- **Frontend host:** Vercel (builds `main` automatically)
+- **CI:** GitHub Actions (backend type check, tests with coverage and build on Node 18 and 22 against PostgreSQL + pgvector, a compiled-server smoke test, dependency audit, secret scan)
 
 ## 📂 Project Structure
 
@@ -180,159 +112,85 @@ GrowAgentAI/
 ├── CONTRIBUTING.md                 # Contributing guide
 ├── CLA.md                          # Contributor License Agreement
 ├── CODE_OF_CONDUCT.md              # Community guidelines
-├── SECURITY.md                     # Security reporting
+├── SECURITY.md                     # Security policy and current status
 ├── CHANGELOG.md                    # Version history
 │
 ├── .github/
 │  ├── workflows/
-│  │  ├── ci.yml                   # Tests, lint, build
-│  │  ├── security-scan.yml        # SAST, npm audit
-│  │  └── docs.yml                 # Documentation build
+│  │  ├── ci.yml                   # Backend: type check, tests, build, smoke test
+│  │  ├── security-scan.yml        # Dependency audit and secret scan
+│  │  ├── deploy-lint.yml          # shellcheck for deploy/
+│  │  └── release.yml              # Desktop installers (manual trigger)
 │  ├── ISSUE_TEMPLATE/
-│  │  ├── bug_report.md
-│  │  ├── feature_request.md
-│  │  └── security_report.md
 │  └── PULL_REQUEST_TEMPLATE.md
 │
-├── docs/                          # Complete documentation
-│  ├── 00_START_HERE.md
-│  ├── 01_INSTALLATION.md
-│  ├── 02_QUICK_START.md
-│  ├── 03_ARCHITECTURE.md
-│  ├── 04_API_REFERENCE.md
-│  ├── 05_FRONTEND.md
-│  ├── 06_DATABASE.md
-│  ├── 07_TESTING.md
-│  ├── 08_DEPLOYMENT.md
-│  ├── 09_SECURITY.md
-│  ├── 10_COMPLIANCE.md
-│  ├── 11_FAQ.md
-│  ├── 12_TROUBLESHOOTING.md
-│  └── 13_ROADMAP.md
-│
-├── legal/
-│  ├── TERMS_OF_SERVICE.md
-│  ├── PRIVACY_POLICY.md
-│  ├── COOKIES_POLICY.md
-│  └── COMPLIANCE.md
-│
-├── .internal/base_conocimientos/ # Private/reference corpus and manual RAG ingestion source
-│  ├── es/                         # Spanish coaching documents
-│  └── en/                         # English coaching documents
-├── backend/base_conocimientos/    # Runtime system-prompt templates only
-│
-├── backend/
-│  ├── PASO_2_SETUP_REPO.md              # Backend setup guide
-│  ├── PASO_3A_TYPES_CONSTANTS.md        # Types & GROW framework
-│  ├── PASO_3B_ERRORS_UTILS.md           # Errors & utilities
-│  ├── PASO_3C_DATABASE.md               # ORM entities
-│  ├── PASO_3D_PROVIDERS_COMPLETE.md     # Implementation
+├── backend/                        # Express + TypeORM API
 │  ├── src/
-│  │  ├── types/                # TypeScript interfaces
-│  │  ├── constants/            # GROW, prompts, errors
-│  │  ├── errors/               # Error classes
-│  │  ├── utils/                # Logger, validator, hash
-│  │  ├── database/
-│  │  │  ├── models/            # 9 ORM entities
-│  │  │  ├── migrations/        # TypeORM migrations
-│  │  │  └── db.ts              # Connection pool
-│  │  ├── services/
-│  │  │  ├── providers/         # Claude + OpenAI
-│  │  │  └── coaching/          # Crisis detector
-│  │  ├── controllers/          # API handlers
-│  │  ├── routes/               # Express routes
-│  │  └── middleware/           # Auth, validation
-│  ├── tests/
-│  │  ├── unit/                 # Unit tests
-│  │  ├── integration/          # Integration tests
-│  │  └── e2e/                  # E2E tests
-│  ├── Dockerfile               # Production image
-│  ├── package.json             # Dependencies
-│  └── tsconfig.json            # TypeScript config
+│  │  ├── app.ts                    # Production entrypoint (createApp.ts builds the Express app)
+│  │  ├── config/                   # Provider configuration
+│  │  ├── constants/                # GROW framework, prompts
+│  │  ├── controllers/              # Request handlers
+│  │  ├── database/                 # Entities, migrations, data source
+│  │  ├── errors/ middleware/ routes/ services/ types/ utils/
+│  │  └── scripts/                  # migrate, seedKnowledgeBase, ...
+│  ├── tests/                       # unit/ and integration/ (supertest against a real Postgres)
+│  ├── base_conocimientos/          # Runtime system-prompt templates
+│  ├── start.js                     # Entry for the compiled build (npm start)
+│  └── .env.example                 # Environment template (copy to backend/.env)
 │
 ├── frontend/
-│  ├── SPECIFICATIONS.md           # Frontend blueprint
-│  ├── DESIGN_SYSTEM.md
-│  ├── web/
-│  │  ├── src/
-│  │  ├── components/
-│  │  ├── pages/
-│  │  └── package.json.template
-│  ├── desktop/
-│  │  └── electron-app/ (with package.json)
-│  └── mobile/
-│      └── react-native-app/
+│  └── packages/
+│     ├── web/                      # React app (Vite); deployed on Vercel
+│     └── desktop/                  # Electron app
 │
-├── docker-compose.yml             # Local development
-├── .env.example                   # Environment template
-├── .gitignore
-├── .dockerignore
-└── ROADMAP.md                     # Long-term vision
+├── deploy/                         # systemd unit, Caddy block (docs only), deploy.sh, runbook
+├── docs/                           # Documentation (see above)
+├── docker-compose*.yml, Dockerfile # Container files for local experiments; not how production runs
+└── pnpm-workspace.yaml, pnpm-lock.yaml   # Backend workspace and lockfile
 ```
 
 ## 🎓 Knowledge Base
 
-GrowAgentAI uses a PostgreSQL/pgvector RAG index for coaching knowledge retrieval. The source corpus supplied in `.internal/base_conocimientos/` contains 11 Spanish and 11 English documents. Its files are used as reference material and, when explicitly requested, as input to the manual ingestion script; they are not mounted into the running application container.
+GrowAgentAI retrieves coaching knowledge from a PostgreSQL/pgvector index (`knowledge_chunks`, queried by
+`backend/src/utils/knowledgeSearch.ts`). The source corpus is not distributed in this repository; chunks are
+loaded manually with `npm run seed:kb` (run from `backend/`; take a database backup before running it against real data).
+`backend/base_conocimientos/` contains only the runtime system-prompt templates.
 
-### Spanish (10 files)
-- Marco de Agente Coach
-- Banco de Preguntas (McPheat)
-- Modelo C.O.A.C.H. (Ortiz & Webb)
-- Preguntas ICF
-- Preguntas de Liderazgo
-- Preguntas Esenciales
-- Y más...
-
-### English (10 files)
-- Coaching Agent Framework
-- Question Bank (McPheat)
-- C.O.A.C.H. Model (Ortiz & Webb)
-- ICF Questions
-- Leadership Questions
-- Essential Questions
-- And more...
-
-**Runtime retrieval:** `backend/src/utils/knowledgeSearch.ts` queries the `knowledge_chunks` table in PostgreSQL (`pgvector`). `backend/base_conocimientos/` contains only the small system-prompt templates loaded separately from RAG.
+Frameworks and methodologies the coaching content draws on: the GROW model, ICF competencies, the C.O.A.C.H.
+model (Ortiz & Webb), question banks (McPheat), leadership questions (Posner) and critical thinking
+(Elder & Paul).
 
 ## 🤝 Contributing
 
-We welcome contributions! See [CONTRIBUTING.md](CONTRIBUTING.md) for:
-- How to report bugs
-- How to suggest features
-- Development setup
-- Code standards
-- PR process
+We welcome contributions! See [CONTRIBUTING.md](CONTRIBUTING.md) for how to report bugs, suggest features, set up
+a development environment, code standards and the PR process.
 
 ### Quick Contribution Flow
 ```bash
 # 1. Fork & clone
-git clone https://github.com/[usuario]/growagentai.git
-cd growagentai
+git clone https://github.com/<your-user>/GrowAgentAI.git
+cd GrowAgentAI
 
-# 2. Create feature branch
+# 2. Create a feature branch
 git checkout -b feature/your-feature
 
-# 3. Make changes, test, commit
-npm run test
-npm run lint
-git add .
+# 3. Make changes and check them (backend; from backend/)
+npm run typecheck
+npm test                                   # integration tests need TEST_DATABASE_URL, see docs/07_TESTING.md
+# frontend (from frontend/packages/web): npm test -- --run
+
+# 4. Commit, push and open a PR
+git add <the files you changed>
 git commit -m "feat(scope): description"
-
-# 4. Push & create PR
 git push origin feature/your-feature
-
-# 5. Wait for review and merge!
 ```
 
 ## 🔐 Security
 
 **Do NOT report security vulnerabilities in public issues.**
 
-See [SECURITY.md](SECURITY.md) for:
-- Responsible disclosure process
-- How to report vulnerabilities
-- Security guidelines
-- Best practices
+See [SECURITY.md](SECURITY.md) for the responsible disclosure process, how to report vulnerabilities and an
+honest summary of what is and is not implemented.
 
 ## 📄 License
 
@@ -352,29 +210,17 @@ This project is licensed under the **MIT License** - see [LICENSE](LICENSE) file
 
 - **Questions?** See [FAQ](docs/11_FAQ.md)
 - **Issues?** Check [Troubleshooting](docs/12_TROUBLESHOOTING.md)
-- **Discussions:** [GitHub Discussions](https://github.com/[usuario]/growagentai/discussions)
+- **Discussions:** [GitHub Discussions](https://github.com/hvilleg-dev/GrowAgentAI/discussions)
 - **Discord:** [Join Community](https://discord.gg/growagentai)
 - **Email:** support@growagentai.com (placeholder)
 
 ## 🛣️ Roadmap
 
-See [ROADMAP.md](docs/13_ROADMAP.md) for:
-- Q1 2026 features
-- Q2-Q4 2026 vision
-- Contribution opportunities
-- Community voting
-
-## 📊 Stats
-
-- **20+ coaching frameworks** in 2 languages
-- **400+ coaching questions** curated
-- **five-step coaching journey based on GROW** visual tracking
-- **3 platform targets** (Web, Desktop, Mobile)
-- **GDPR + CCPA ready**
+See [docs/13_ROADMAP.md](docs/13_ROADMAP.md) for the direction of the project.
 
 ## 👥 Credits
 
-Built with ❤️ by the coaching community for personal & professional growth.
+Built with care by the coaching community for personal and professional growth.
 
 ### Frameworks & Methodologies
 - ICF (International Coach Federation)
@@ -385,12 +231,7 @@ Built with ❤️ by the coaching community for personal & professional growth.
 
 ## ⭐ Support
 
-If you find GrowAgentAI helpful, please:
-- ⭐ Star this repository
-- 📢 Share with others
-- 💬 Join our Discord community
-- 🐛 Report bugs
-- 🎯 Suggest features
+If you find GrowAgentAI helpful, please star the repository, share it, report bugs and suggest features.
 
 ## 📝 Changelog
 
@@ -398,4 +239,4 @@ See [CHANGELOG.md](CHANGELOG.md) for version history and updates.
 
 ---
 
-**Made with ❤️ for coaching and personal growth** | [License](LICENSE) | [Security](SECURITY.md) | [Contributing](CONTRIBUTING.md)
+**Made for coaching and personal growth** | [License](LICENSE) | [Security](SECURITY.md) | [Contributing](CONTRIBUTING.md)
