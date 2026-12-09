@@ -182,3 +182,7 @@ jpeg/
 playwright-report/
 test-results/
 screenshots/
+
+# Atomic build directories used by deploy/deploy.sh
+dist.next/
+dist.prev/
