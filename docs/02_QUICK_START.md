@@ -1,56 +1,57 @@
-# Quick Start - 60 Seconds
+# Quick Start
 
-Get GrowAgentAI running in under a minute.
+The shortest path to a running local copy. Each step is explained in the [Installation Guide](01_INSTALLATION.md).
 
-## 3 Commands
+## Before you start
 
-```bash
-# 1. Clone
-git clone https://github.com/[usuario]/growagentai.git && cd growagentai
+- Node.js 18+ and npm
+- PostgreSQL with the pgvector extension (a local instance or a free [Neon](https://neon.tech) database), and an
+  empty database ready to use
+- An OpenAI API key (needed for chat)
 
-# 2. Setup environment (add your Anthropic API key)
-cp .env.example .env && nano .env
-
-# 3. Run
-docker compose up -d
-```
-
-## Check Status
+## Backend (port 3000)
 
 ```bash
-# Wait for services to start (30 seconds)
-docker compose ps
+git clone https://github.com/hvilleg-dev/GrowAgentAI.git
+cd GrowAgentAI/backend
 
-# Should show all services with status "running" or "up"
+npm install
+cp .env.example .env          # Windows PowerShell: Copy-Item .env.example .env
+# edit backend/.env and set DATABASE_URL, JWT_SECRET and OPENAI_API_KEY
+
+npm run dev                   # applies pending migrations, then listens on http://localhost:3000
 ```
 
-## Access Application
-
-- **Web:** http://localhost:3000
-- **API:** http://localhost:3001
-
-**Login:**
-- Email: demo@growagentai.com
-- Password: demo123456
-
-## Next?
-
-✅ See [Installation](01_INSTALLATION.md) for detailed setup
-✅ Read [Architecture](03_ARCHITECTURE.md) to understand the system
-✅ Check [FAQ](11_FAQ.md) for common questions
-
-## Issues?
+Check it:
 
 ```bash
-# View logs
-docker compose logs -f
-
-# Restart services
-docker compose restart
-
-# Troubleshoot
-# See [Troubleshooting](12_TROUBLESHOOTING.md)
+curl http://localhost:3000/health
 ```
+
+## Web app (port 5173)
+
+In a second terminal:
+
+```bash
+cd GrowAgentAI/frontend/packages/web
+```
+
+Create `.env.development.local` containing `VITE_API_URL=http://localhost:3000`, then:
+
+```bash
+npm install
+npm run dev                   # http://localhost:5173
+```
+
+Open http://localhost:5173 and register your own user (there is no demo account).
+
+## Next
+
+- [Installation Guide](01_INSTALLATION.md) - database options, every environment variable, migrations
+- [Architecture](03_ARCHITECTURE.md) - how the system fits together
+- [Testing Guide](07_TESTING.md) - run the test suites
+- [Troubleshooting](12_TROUBLESHOOTING.md) - if something does not start
+- [FAQ](11_FAQ.md) - common questions
 
 ---
 
