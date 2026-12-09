@@ -1,0 +1,146 @@
+import express, { Express, Request, Response } from 'express';
+import * as Sentry from '@sentry/node';
+import cors from 'cors';
+import helmet from 'helmet';
+import { ProviderRouter } from '@/services/ProviderRouter';
+import { CrisisDetector } from '@/services/CrisisDetector';
+import { createChatRoutes } from '@/routes/chat.routes';
+import { createSessionRoutes } from '@/routes/session.routes';
+import { createAuthRoutes } from '@/routes/auth.routes';
+import { createGoalRoutes } from '@/routes/goal.routes';
+import { createFeedbackRoutes } from '@/routes/feedback.routes';
+import { AppError } from '@/errors/AppError';
+import logger from '@/utils/logger';
+
+export interface AppDependencies {
+  providerRouter: ProviderRouter;
+  crisisDetector: CrisisDetector;
+  /** Only reported by the health endpoints; the caller decides where to listen. */
+  port?: number;
+}
+
+/**
+ * Builds the Express application without listening and without touching the
+ * database connection or any environment bootstrapping. `app.ts` is the
+ * production entrypoint; tests build the app with stub dependencies.
+ *
+ * The database must already be initialized by the caller: route factories
+ * resolve repositories from `AppDataSource` when they are created.
+ */
+/**
+ * TRUST_PROXY accepts what Express accepts: a hop count ("1"), "true"/"false", or a
+ * subnet name/list ("loopback", "10.0.0.0/8"). Default "loopback": production runs
+ * behind Caddy on the same host, so the real client IP comes from X-Forwarded-For.
+ * Without this every request would look like it came from 127.0.0.1 and the
+ * per-IP rate limits would be shared by all users.
+ */
+export function parseTrustProxy(value: string | undefined): boolean | number | string {
+  const raw = (value ?? 'loopback').trim();
+  if (raw === 'true') return true;
+  if (raw === 'false') return false;
+  if (/^\d+$/.test(raw)) return Number(raw);
+  return raw;
+}
+
+export function createApp({ providerRouter, crisisDetector, port }: AppDependencies): Express {
+  const app: Express = express();
+  app.set('trust proxy', parseTrustProxy(process.env.TRUST_PROXY));
+
+  // Middleware
+  app.use(Sentry.Handlers.requestHandler());
+  app.use(helmet());
+  app.use(
+    cors({
+      origin: function (origin, callback) {
+        const allowedOrigins = [
+          'http://localhost:3000',
+          'http://localhost:5173',
+          'https://growagentai.vercel.app',
+          'https://growagentai.solucionesvirtuales.net',
+          process.env.CORS_ORIGIN
+        ].filter(Boolean);
+
+        if (!origin || allowedOrigins.includes(origin)) {
+          callback(null, true);
+        } else {
+          callback(new Error('Not allowed by CORS'));
+        }
+      },
+      credentials: true,
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization', 'X-Device-Id']
+    })
+  );
+  app.use(express.json());
+
+  // Health Check Endpoints (must be before error handlers)
+  const healthHandler = (_req: Request, res: Response) => {
+    res.status(200).json({
+      status: 'ok',
+      timestamp: new Date().toISOString(),
+      uptime: process.uptime(),
+      version: '2.0.0',
+      port
+    });
+  };
+  app.get('/health', healthHandler);
+  app.get('/api/health', healthHandler);
+
+  // API Info Endpoint
+  app.get('/api', (_req: Request, res: Response) => {
+    res.status(200).json({
+      message: 'GrowAgentAI Backend v2.0.0',
+      status: 'ready',
+      endpoints: {
+        health: 'GET /health',
+        chat: 'POST /api/chat',
+        sessions: 'POST /api/sessions',
+        providers: providerRouter?.getAvailableProviders?.() || []
+      }
+    });
+  });
+
+  // Mount routes BEFORE error handlers
+  app.use('/api/auth', createAuthRoutes());
+  app.use('/api/chat', createChatRoutes(providerRouter, crisisDetector));
+  app.use('/api/sessions', createSessionRoutes());
+  app.use('/api/goals', createGoalRoutes());
+  app.use('/api/feedback', createFeedbackRoutes());
+
+  // Sentry error handler (before custom error handler)
+  app.use(Sentry.Handlers.errorHandler());
+
+  // Error Handler (after routes so it catches errors from routes)
+  app.use((err: any, _req: Request, res: Response, _next: Function) => {
+    // Client errors raised by Express itself (e.g. malformed JSON) are 4xx, not 500.
+    const status = typeof err?.status === 'number' ? err.status : err?.statusCode;
+    if (!(err instanceof AppError) && typeof status === 'number' && status >= 400 && status < 500) {
+      res.status(status).json({
+        error: err.type === 'entity.parse.failed' ? 'Invalid JSON body' : 'Bad request',
+        code: 'BAD_REQUEST'
+      });
+      return;
+    }
+
+    logger.error('Error:', err);
+
+    if (err instanceof AppError) {
+      res.status(err.statusCode).json({
+        error: err.message,
+        code: err.code
+      });
+    } else {
+      res.status(500).json({
+        error: 'Internal server error',
+        code: 'INTERNAL_ERROR'
+      });
+    }
+  });
+
+  // 404 Handler (last so it catches anything not matched by routes)
+  app.use((_req: Request, res: Response) => {
+    res.status(404).json({ error: 'Not found' });
+  });
+
+  return app;
+}

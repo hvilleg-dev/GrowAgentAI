@@ -5,15 +5,22 @@ export interface ChatMessage {
 
 export interface ILLMProvider {
   name: 'claude' | 'openai';
+  readonly model: string;
   getCompletion(prompt: string, context?: string, history?: ChatMessage[]): Promise<string>;
   estimateCost(inputTokens: number, outputTokens: number): number;
 }
 
 export interface ProviderConfig {
   provider: 'claude' | 'openai';
+  /** Registry key; lets two entries of the same provider coexist (e.g. 'openai-fallback'). Defaults to `provider`. */
+  id?: string;
   apiKey: string;
   model: string;
   enabled?: boolean;
+  /** OpenAI reasoning models only (e.g. 'none', 'low'). */
+  reasoningEffort?: string;
+  /** OpenAI only: cap on generated tokens, reasoning included. */
+  maxCompletionTokens?: number;
 }
 
 export interface RouterConfig {

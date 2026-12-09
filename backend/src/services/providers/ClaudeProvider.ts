@@ -6,9 +6,9 @@ import { LIMITES_COSTO } from '@/constants/coaching';
 export class ClaudeProvider implements ILLMProvider {
   name = 'claude' as const;
   private client: Anthropic;
-  private model: string;
+  readonly model: string;
 
-  constructor(apiKey: string, model: string = 'claude-3-5-sonnet-20241022') {
+  constructor(apiKey: string, model: string) {
     this.client = new Anthropic({ apiKey });
     this.model = model;
   }

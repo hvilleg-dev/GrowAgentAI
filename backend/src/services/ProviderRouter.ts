@@ -16,19 +16,28 @@ export class ProviderRouter {
 
   private initializeProviders(): void {
     for (const providerConfig of this.config.providers) {
+      const id = providerConfig.id || providerConfig.provider;
+      if (providerConfig.enabled === false || !providerConfig.apiKey || !providerConfig.model) {
+        logger.warn(`Provider ${id} skipped: disabled or missing apiKey/model`);
+        continue;
+      }
       try {
         if (providerConfig.provider === 'claude') {
           const provider = new ClaudeProvider(
             providerConfig.apiKey,
             providerConfig.model
           );
-          this.providers.set('claude', provider);
+          this.providers.set(id, provider);
         } else if (providerConfig.provider === 'openai') {
           const provider = new OpenAIProvider(
             providerConfig.apiKey,
-            providerConfig.model
+            providerConfig.model,
+            {
+              reasoningEffort: providerConfig.reasoningEffort,
+              maxCompletionTokens: providerConfig.maxCompletionTokens
+            }
           );
-          this.providers.set('openai', provider);
+          this.providers.set(id, provider);
         }
       } catch (error) {
         logger.error(`Failed to initialize ${providerConfig.provider}:`, error);
@@ -46,18 +55,21 @@ export class ProviderRouter {
       return this.useProvider(preferredProvider, prompt, context, history);
     }
 
+    // Any provider error (401/404/400/5xx/timeout/empty content) moves on to the next provider:
+    // a retired model or bad key on the primary must not take the chat down.
+    let lastError: unknown;
     for (const [name] of this.providers) {
       try {
         return await this.useProvider(name, prompt, context, history);
       } catch (error) {
-        logger.warn(`Provider ${name} failed:`, error);
-        if (error instanceof ProviderError && !error.retryable) {
-          throw error;
-        }
-        continue;
+        lastError = error;
+        logger.warn(`provider_fallback: ${name} failed, trying next provider`, error);
       }
     }
 
+    if (lastError instanceof ProviderError) {
+      throw lastError;
+    }
     throw new Error('All providers failed');
   }
 
@@ -85,7 +97,7 @@ export class ProviderRouter {
       content,
       tokens: { input: inputTokens, output: outputTokens },
       cost,
-      model: providerName === 'claude' ? 'claude-3-5-sonnet-20241022' : 'gpt-4-mini'
+      model: provider.model
     };
   }
 

@@ -116,7 +116,7 @@ export const IDIOMAS_SOPORTADOS = ['es', 'en', 'fr', 'de', 'pt', 'it', 'ja', 'zh
 
 export const VALORES_DEFAULT = {
   MODELO_CLAUDE: 'claude-3-5-sonnet-20241022',
-  MODELO_OPENAI: 'gpt-4-mini',
+  MODELO_OPENAI: 'gpt-6-luna',
   IDIOMA_DEFAULT: 'es',
   TIMEOUT_SEGUNDOS: 30,
   REINTENTOS: 3
