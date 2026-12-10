@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, within, fireEvent } from '@testing-library/react'
 import SafetySupport from '../SafetySupport'
 import type { SafetyResources } from '@/types'
 
@@ -35,12 +35,42 @@ describe('SafetySupport for IMMINENT (critico)', () => {
     const block = screen.getByRole('alert')
     expect(block.getAttribute('data-testid')).toBe('safety-emergency-block')
     expect(block.className).toContain('sticky')
-    expect(within(block).queryByRole('button')).toBeNull()
     expect(block.textContent).toContain('safety.imminent.title')
+    // The only control is the one that opens the details: nothing removes the block or its numbers.
+    const buttons = within(block).getAllByRole('button')
+    expect(buttons.map((b) => b.getAttribute('data-testid'))).toEqual(['safety-emergency-toggle'])
   })
 
-  it('lists emergency numbers and help lines as phone links', () => {
+  it('is compact by default: the numbers to call are on screen, the long details are not', () => {
     render(<SafetySupport level="critico" resources={peru} />)
+
+    const quick = screen.getByTestId('safety-quick-calls')
+    expect(within(quick).getByRole('link', { name: /106/ }).getAttribute('href')).toBe('tel:106')
+    expect(within(quick).getByRole('link', { name: /113/ }).getAttribute('href')).toBe('tel:113')
+    expect(screen.queryByTestId('safety-emergency-details')).toBeNull()
+    expect(screen.queryByText('Elige la opción de salud mental')).toBeNull()
+    expect(screen.getByTestId('safety-emergency-block').className).toContain('max-h-')
+  })
+
+  it('opens and closes the details, and the numbers stay visible either way', () => {
+    render(<SafetySupport level="critico" resources={peru} />)
+    const toggle = screen.getByTestId('safety-emergency-toggle')
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+
+    fireEvent.click(toggle)
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByTestId('safety-emergency-details').textContent).toContain('Elige la opción de salud mental')
+    expect(screen.getByTestId('safety-quick-calls')).toBeTruthy()
+
+    fireEvent.click(toggle)
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByTestId('safety-emergency-details')).toBeNull()
+    expect(screen.getByTestId('safety-quick-calls')).toBeTruthy()
+  })
+
+  it('lists emergency numbers and help lines as phone links once the details are open', () => {
+    render(<SafetySupport level="critico" resources={peru} />)
+    fireEvent.click(screen.getByTestId('safety-emergency-toggle'))
 
     const emergency = screen.getByTestId('safety-emergency-numbers')
     expect(within(emergency).getByRole('link', { name: /106/ }).getAttribute('href')).toBe('tel:106')

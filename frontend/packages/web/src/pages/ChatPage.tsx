@@ -682,7 +682,7 @@ export default function ChatPage() {
         </div>
 
         {/* Ayuda por seguridad emocional: visible mientras la sesión esté abierta en pantalla */}
-        {sessionId && isBlockingCrisis(crisisLevel) && <SafetySupport level={crisisLevel} resources={safety?.resources} />}
+        {sessionId && isBlockingCrisis(crisisLevel) && <SafetySupport key={sessionId} level={crisisLevel} resources={safety?.resources} />}
 
         {/* Mensajes */}
         <div

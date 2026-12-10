@@ -286,7 +286,9 @@
   "safety": {
     "imminent": {
       "title": "Tu seguridad es lo más importante ahora",
-      "body": "Si estás en peligro inmediato, llama ahora a emergencias o pide a alguien cercano que esté contigo."
+      "body": "Si estás en peligro inmediato, llama ahora a emergencias o pide a alguien cercano que esté contigo.",
+      "more": "Más información",
+      "less": "Ocultar detalles"
     },
     "risk": {
       "title": "No tienes que pasar por esto sin apoyo",
