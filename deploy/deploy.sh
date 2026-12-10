@@ -8,7 +8,9 @@
 #   --confirm-backup  allow applying pending database migrations without the interactive question
 #                     (you have taken a Neon snapshot/branch first)
 #   --install-unit    copy deploy/growagent-backend.service into ~/.config/systemd/user and reload
-#   --no-pull         skip git fetch/pull (used after a manual `git reset --hard <sha>` to roll back)
+#   --no-pull         skip git fetch/pull (used to roll back to a commit that is already checked out)
+#   --detached        with --no-pull only: accept a detached HEAD (after `git switch --detach <sha>`) instead
+#                     of requiring the deploy branch. Rolling back never moves or rewrites the branch.
 #   -h, --help        show this help
 #
 # Environment overrides (defaults in brackets):
@@ -37,6 +39,7 @@ DRY_RUN=false
 CONFIRM_BACKUP=false
 INSTALL_UNIT=false
 DO_PULL=true
+ALLOW_DETACHED=false
 PREV_SHA=""
 CHANGES_STARTED=false   # set when the first real change is about to be made; from then on failures print rollback help
 
@@ -64,7 +67,8 @@ rollback_help() {
 
 Rollback (code only; the database is NOT rolled back automatically):
   1. Quick, if dependencies did not change:   mv $BACKEND_DIR/dist $BACKEND_DIR/dist.broken && mv $BACKEND_DIR/dist.prev $BACKEND_DIR/dist && systemctl --user restart $SERVICE
-  2. Full, back to the previous commit:        git -C $REPO_DIR reset --hard ${PREV_SHA:-<previous-sha>} && $REPO_DIR/deploy/deploy.sh --no-pull
+  2. Full, back to the previous commit:        git -C $REPO_DIR switch --detach ${PREV_SHA:-<previous-sha>} && $REPO_DIR/deploy/deploy.sh --no-pull --detached
+     (the branch is not touched; to follow $BRANCH again afterwards: git -C $REPO_DIR switch $BRANCH)
   Applied migrations stay applied: see "Rollback" in deploy/README.md before reverting any of them.
   Logs:  journalctl --user -u $SERVICE -n 100 --no-pager
 EOF
@@ -86,11 +90,14 @@ while [[ $# -gt 0 ]]; do
     --confirm-backup) CONFIRM_BACKUP=true ;;
     --install-unit) INSTALL_UNIT=true ;;
     --no-pull) DO_PULL=false ;;
+    --detached) ALLOW_DETACHED=true ;;
     -h|--help) usage; exit 0 ;;
     *) die "unknown option: $1 (try --help)" ;;
   esac
   shift
 done
+
+if $ALLOW_DETACHED && $DO_PULL; then die "--detached only makes sense with --no-pull (a pull needs the deploy branch)"; fi
 
 preflight() {
   log "Pre-flight checks"
@@ -120,13 +127,17 @@ preflight() {
   git -C "$REPO_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1 || die "$REPO_DIR is not a git checkout"
   local current
   current="$(git -C "$REPO_DIR" rev-parse --abbrev-ref HEAD)"
-  [[ "$current" == "$BRANCH" ]] || die "checked-out branch is '$current', expected '$BRANCH' (switch with: git -C $REPO_DIR switch $BRANCH)"
+  if $ALLOW_DETACHED; then
+    [[ "$current" == "HEAD" ]] || die "--detached expects a detached HEAD (git -C $REPO_DIR switch --detach <sha>); the checkout is on '$current'"
+  else
+    [[ "$current" == "$BRANCH" ]] || die "checked-out branch is '$current', expected '$BRANCH' (switch with: git -C $REPO_DIR switch $BRANCH)"
+  fi
   [[ -z "$(git -C "$REPO_DIR" status --porcelain --untracked-files=no)" ]] \
     || die "tracked files have local modifications; commit, stash or revert them first"
   [[ -f "$BACKEND_DIR/.env" ]] || die "$BACKEND_DIR/.env is missing (create it from backend/.env.example)"
 
   PREV_SHA="$(git -C "$REPO_DIR" rev-parse HEAD)"
-  log "Current commit: $(git -C "$REPO_DIR" rev-parse --short HEAD) on $BRANCH"
+  log "Current commit: $(git -C "$REPO_DIR" rev-parse --short HEAD) on $($ALLOW_DETACHED && echo 'a detached HEAD' || echo "$BRANCH")"
 }
 
 step_pull() {
