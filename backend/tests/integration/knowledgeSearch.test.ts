@@ -79,6 +79,34 @@ describe('searchKnowledge', () => {
     expect(open.map(chunk => chunk.archivo)).toEqual(['13_fe_explicita_es.md', '09_guias_por_tema_de_vida_es.md']);
   });
 
+  it('chooses by kind against the database: one safeguard first, one method fragment of the step, two per file, nothing repeated', async () => {
+    const insertAs = async (archivo: string, seccion: string, vector: number[]): Promise<string> =>
+      (
+        await AppDataSource.query(
+          `INSERT INTO knowledge_chunks (archivo, seccion, contenido, tokens, vector, idioma, content_hash)
+           VALUES ($1, $2, $3, 10, $4::vector, 'es', $5) RETURNING id`,
+          [archivo, seccion, `texto ${seccion}`, JSON.stringify(vector), createHash('md5').update(`${archivo}|${seccion}`).digest('hex')]
+        )
+      )[0].id as string;
+    await insertAs('01_metodo_es.md', 'Revisar: mirar lo vivido', withSimilarity(0, 1, 0.95));
+    await insertAs('01_metodo_es.md', 'Enfocar: el resultado de hoy', withSimilarity(0, 2, 0.9));
+    await insertAs('01_metodo_es.md', 'Enfocar: retomar', withSimilarity(0, 3, 0.85));
+    const alertId = await insertAs('08_alertas_es.md', 'Acoso laboral', withSimilarity(0, 4, 0.5));
+    await insertAs('08_alertas_es.md', 'Estafas', withSimilarity(0, 5, 0.49));
+    await insertAs('04_temas_es.md', 'Estudios', withSimilarity(0, 6, 0.8));
+    const second = await insertAs('04_temas_es.md', 'Dinero', withSimilarity(0, 7, 0.7));
+    await insertAs('04_temas_es.md', 'Tiempo', withSimilarity(0, 8, 0.6));
+
+    const found = await searchKnowledge('q', 'es', { embed: embedAs(unit(0)), phase: 'FOCUS' });
+    expect(found.map(c => c.seccion)).toEqual(['Acoso laboral', 'Enfocar: el resultado de hoy', 'Estudios', 'Dinero']);
+    expect(found.map(c => c.kind)).toEqual(['alerta', 'metodo', 'tema', 'tema']);
+    expect(found[0].id).toBe(alertId);
+
+    const next = await searchKnowledge('q', 'es', { embed: embedAs(unit(0)), phase: 'FOCUS', excludeIds: found.map(c => c.id) });
+    expect(next.map(c => c.seccion)).toEqual(['Estafas', 'Enfocar: retomar', 'Tiempo']);
+    expect(next.map(c => c.id)).not.toContain(second);
+  });
+
   it('limits the result to topK', async () => {
     for (let i = 0; i < 6; i += 1) await insert(`f${i}.md`, withSimilarity(0, i + 1, 0.9 - i * 0.05));
 
