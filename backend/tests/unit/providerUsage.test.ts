@@ -84,14 +84,14 @@ describe('ProviderRouter usage accounting', () => {
   });
 
   it('records tokens and a null cost for a model that has no listed price', async () => {
-    mockOpenAICreate.mockResolvedValueOnce(answer({ model: 'gpt-5.6-luna' }));
-    const router = new ProviderRouter({ providers: [openai('gpt-5.6-luna')] });
+    mockOpenAICreate.mockResolvedValueOnce(answer({ model: 'unlisted-model' }));
+    const router = new ProviderRouter({ providers: [openai('unlisted-model')] });
 
     const res = await router.route('Hola');
 
     expect(res.tokens).toEqual({ input: 1200, output: 300, cached: 1000 });
     expect(res.cost).toBeNull();
-    expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('llm_cost_unknown_model'), { model: 'gpt-5.6-luna' });
+    expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('llm_cost_unknown_model'), { model: 'unlisted-model' });
   });
 
   it('estimates from text length, and says so, when the API sends no usage', async () => {

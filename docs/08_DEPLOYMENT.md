@@ -64,7 +64,7 @@ every variable. For production:
 | `NODE_ENV` | `production` |
 | `JWT_SECRET` | **Required.** At least 32 characters, random. Unless `NODE_ENV` is explicitly `development` or `test`, the server refuses to start otherwise. Generate one with `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` |
 | `DATABASE_URL` | **Required.** Connection string of the Neon database (it includes `sslmode=require`) |
-| `OPENAI_API_KEY` | **Required** for the coach's replies and for retrieval embeddings. Models default to `gpt-6-luna` with `gpt-5.6-luna` as fallback (`OPENAI_MODEL`, `OPENAI_FALLBACK_MODEL`) |
+| `OPENAI_API_KEY` | **Required** for the coach's replies and for retrieval embeddings. Models default to `gpt-6-luna` with `gpt-6.1-terra` as fallback (`OPENAI_MODEL`, `OPENAI_FALLBACK_MODEL`) |
 | `CORS_ORIGIN` | The origin of the web app when it is served from an address other than the ones the backend already allows |
 | `TRUST_PROXY` | Needed when the backend runs behind a proxy that forwards `X-Forwarded-For`, so rate limits see the real client address. The default, `loopback`, fits a proxy on the same machine (as with Caddy here). It accepts a hop count (`1`), `true`/`false`, or a subnet (`10.0.0.0/8`). Set it to match your topology |
 | `PORT` | `3000` by default |

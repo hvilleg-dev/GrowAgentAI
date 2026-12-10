@@ -256,7 +256,7 @@ refused with `403 DEVICE_MISMATCH`.
   position, 1 to 5. See [COACHING_METHOD_5_STEPS.md](COACHING_METHOD_5_STEPS.md).
 - Both the user message and the coach reply are stored. If the session is linked to a goal whose status is
   `not_started`, it becomes `in_progress`.
-- Models: OpenAI primary (`gpt-6-luna`), OpenAI fallback (`gpt-5.6-luna`), and Claude when `ANTHROPIC_API_KEY` and
+- Models: OpenAI primary (`gpt-6-luna`), OpenAI fallback (`gpt-6.1-terra`), and Claude when `ANTHROPIC_API_KEY` and
   `ANTHROPIC_MODEL` are set (`backend/src/config/providers.ts`). A failing provider falls through to the next one.
 
 Errors:

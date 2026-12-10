@@ -10,7 +10,7 @@ Cada respuesta del coach guarda una fila en `costes_por_proveedor` con los datos
 
 ## Precios
 
-`backend/config/llm_pricing.json` (versionado, validado al arrancar). Hoy solo figura `gpt-6-luna`: $0.10 entrada, $0.01 entrada en caché y $0.50 salida por millón de tokens. Un modelo que no está en el archivo se registra con sus tokens y **coste NULL**: no se inventan precios. Al cambiar precios o añadir un modelo, se edita el archivo y se actualizan `version` y `updatedAt`.
+`backend/config/llm_pricing.json` (versionado, validado al arrancar). Hoy figuran 8 modelos (precio estándar por millón de tokens, verificado el 2026-12-09): `gpt-6-luna` y `claude-haiku-5-5` ($0.10 entrada / $0.01 caché / $0.50 salida), `gpt-6.1-terra` ($1 / $0.05 / $5), `gpt-6.2-sol` y `claude-sonnet-5-5` ($2 / $0.10 / $10), `claude-opus-5-5` ($4 / $0.20 / $20), `gpt-6.2-astra` ($8 / $0.40 / $40) y `claude-fable-5-2` ($8 / $0.20 / $40). El archivo solo lleva tarifas estándar: no modela el recargo por prompts muy largos (Haiku 5.5 por encima de 100K tokens; OpenAI por encima de 272K tokens de entrada), los descuentos de batch/flex, el recargo de residencia de datos ni la escritura en caché. Un modelo que no está en el archivo se registra con sus tokens y **coste NULL**: no se inventan precios. Al cambiar precios o añadir un modelo, se edita el archivo y se actualizan `version` y `updatedAt`.
 
 ## Presupuesto mensual
 
