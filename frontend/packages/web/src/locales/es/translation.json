@@ -85,6 +85,7 @@
     "completeProfile": "Todos los campos son obligatorios. Completa tu perfil para obtener la mejor experiencia de coaching.",
     "enterAge": "Ingresa tu edad",
     "currentPassword": "Contraseña actual",
+    "currentPasswordWrong": "La contraseña actual no es correcta.",
     "newPassword": "Nueva contraseña",
     "confirmPassword": "Confirmar nueva contraseña",
     "coachingProfile": "Perfil de Coaching",
