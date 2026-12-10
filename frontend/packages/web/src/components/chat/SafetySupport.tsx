@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { CrisisLevel, SafetyResources } from '@/types'
 
@@ -102,26 +103,74 @@ function ResourceList({ resources, onDark }: { resources?: SafetyResources | nul
   )
 }
 
+/** The numbers to call, one line each of name and phone, with nothing else: what stays on screen for IMMINENT. */
+function QuickCalls({ resources }: { resources: SafetyResources }) {
+  const items = [
+    ...resources.emergency.map(({ name, phone, tel }) => ({ name, phone, tel })),
+    ...resources.crisisLines.map(({ name, phone, tel }) => ({ name, phone, tel })),
+  ]
+  return (
+    <ul data-testid="safety-quick-calls" className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+      {items.map((item) => (
+        <li key={`${item.name}-${item.phone}`}>
+          {item.name}: <PhoneLink label={item.name} phone={item.phone} tel={item.tel} emphasis />
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 /**
  * Help resources shown for the session once the coach answered with a safety message.
- *  - IMMINENT ('critico'): an emergency block that stays in view and cannot be closed.
+ *  - IMMINENT ('critico'): an emergency strip that always stays in view and cannot be closed. It is kept small
+ *    (title and the numbers to call) so the person can keep writing; the instructions, hours and the directory
+ *    are behind a button and, when open, scroll inside the strip instead of pushing the chat off the screen.
  *  - RISK ('alto'): a card with the same resources that the person can fold away.
  */
 export default function SafetySupport({ level, resources }: Props) {
   const { t } = useTranslation()
+  const [expanded, setExpanded] = useState(false)
 
   if (level === 'critico') {
+    const hasNumbers = !!resources && (resources.crisisLines.length > 0 || resources.emergency.length > 0)
     return (
       <div
         role="alert"
         data-testid="safety-emergency-block"
-        className="sticky top-0 z-20 bg-red-700 text-white px-4 py-3 shadow-md"
+        className="sticky top-0 z-20 max-h-[45vh] overflow-y-auto bg-red-700 text-white px-4 py-2 shadow-md"
       >
-        <p className="font-bold">{t('safety.imminent.title', 'Tu seguridad es lo más importante ahora')}</p>
-        <p className="text-sm mb-2">
-          {t('safety.imminent.body', 'Si estás en peligro inmediato, llama ahora a emergencias o pide a alguien cercano que esté contigo.')}
-        </p>
-        <ResourceList resources={resources} onDark />
+        <p className="font-bold leading-tight">{t('safety.imminent.title', 'Tu seguridad es lo más importante ahora')}</p>
+        {hasNumbers && resources ? (
+          <>
+            <div className="mt-1">
+              <QuickCalls resources={resources} />
+            </div>
+            <button
+              type="button"
+              aria-expanded={expanded}
+              data-testid="safety-emergency-toggle"
+              onClick={() => setExpanded((open) => !open)}
+              className="mt-1 text-sm underline underline-offset-2"
+            >
+              {expanded ? t('safety.imminent.less', 'Ocultar detalles') : t('safety.imminent.more', 'Más información')}
+            </button>
+            {expanded && (
+              <div data-testid="safety-emergency-details" className="mt-2">
+                <p className="text-sm mb-2">
+                  {t('safety.imminent.body', 'Si estás en peligro inmediato, llama ahora a emergencias o pide a alguien cercano que esté contigo.')}
+                </p>
+                <ResourceList resources={resources} onDark />
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            <p className="text-sm mb-2">
+              {t('safety.imminent.body', 'Si estás en peligro inmediato, llama ahora a emergencias o pide a alguien cercano que esté contigo.')}
+            </p>
+            <ResourceList resources={resources} onDark />
+          </>
+        )}
       </div>
     )
   }

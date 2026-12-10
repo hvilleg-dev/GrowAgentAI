@@ -33,6 +33,7 @@ describe('apiClient 401 handling', () => {
     ['login', '/api/auth/login'],
     ['verify-2fa', '/api/auth/verify-2fa'],
     ['disable-2fa', '/api/auth/disable-2fa'],
+    ['change-password', '/api/auth/change-password'],
   ])('keeps the session when %s refuses a credential', async (_name, url) => {
     failWith(401, { code: 'INVALID_PASSWORD' })
     await expect(apiClient.post(url, {})).rejects.toBeTruthy()

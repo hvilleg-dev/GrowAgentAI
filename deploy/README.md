@@ -46,7 +46,7 @@ deploy/deploy.sh --dry-run          # prints every step, changes nothing
 deploy/deploy.sh                    # the deployment
 ```
 
-Options: `--dry-run`, `--confirm-backup`, `--install-unit`, `--no-pull`, `--help`.
+Options: `--dry-run`, `--confirm-backup`, `--install-unit`, `--no-pull`, `--detached` (only with `--no-pull`, for rollbacks), `--help`.
 Overrides (environment): `DEPLOY_BRANCH` (`main`), `DEPLOY_REMOTE` (`origin`), `SERVICE_NAME`,
 `HEALTH_URL` (`http://localhost:3000/health`), `HEALTH_TIMEOUT` (`60`), `PNPM_VERSION`.
 
@@ -132,8 +132,9 @@ Code (the database is **not** rolled back automatically):
   `mv backend/dist backend/dist.broken && mv backend/dist.prev backend/dist && systemctl --user restart growagent-backend`
 - **Full**, to the commit that was deployed before (the script prints its SHA on failure and at the end of every
   run):
-  `git reset --hard <previous-sha> && deploy/deploy.sh --no-pull`. The next normal `deploy.sh` run will fast-forward
-  to `origin/main` again, so also revert or fix the change on `main`.
+  `git switch --detach <previous-sha> && deploy/deploy.sh --no-pull --detached`. Nothing is rewritten: the branch
+  stays where it was, and the checkout is left on a detached HEAD. To deploy normally again, run
+  `git switch main` first (`deploy.sh` refuses to run on any other checkout), and also revert or fix the change on `main`.
 
 Database: applied migrations stay applied. Each one has a `down`, and `cd backend && npm run migrate:revert`
 reverts only the **last** applied migration; do that, or restore the Neon snapshot taken before the deployment,

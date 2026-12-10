@@ -202,7 +202,9 @@ registration, but is only checked when it **differs from the stored age** (accou
 an invalid or under-16 age is `400` with `AGE_INVALID` / `AGE_BELOW_MINIMUM`, and changing to 16 or 17 needs `parentalConsent: true`
 (`PARENTAL_CONSENT_REQUIRED`) unless a statement is already recorded. Column sizes:
 `genero` 20, `ocupacion` 100, `estiloCoaching` 50 characters. The coach recognises the styles `supportive`,
-`directive`, `socratic` and `collaborative`; any other value behaves like `supportive`.
+`directive`, `socratic` and `collaborative`; any other value behaves like `supportive`. `directive` means clear and firm
+about the *process* (steps kept visible, what the coach notices is named with respect); the content and every decision stay
+with the person and the coach gives no advice they did not ask for.
 
 `200`: `{ "message": "Profile updated", "user": { id, nombre, email, edad, genero, ocupacion, estiloCoaching, idioma, tema } }`.
 Errors: `403`, `404`.

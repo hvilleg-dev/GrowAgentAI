@@ -50,7 +50,8 @@ apiClient.interceptors.response.use(
       const isCredentialEndpoint = error.config?.url?.includes('/api/auth/login') ||
                                    error.config?.url?.includes('/api/auth/register') ||
                                    error.config?.url?.includes('/api/auth/verify-2fa') ||
-                                   error.config?.url?.includes('/api/auth/disable-2fa')
+                                   error.config?.url?.includes('/api/auth/disable-2fa') ||
+                                   error.config?.url?.includes('/api/auth/change-password')
       if (!isCredentialEndpoint) {
         clearSessionAndRedirect()
       }

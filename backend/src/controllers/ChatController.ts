@@ -8,7 +8,9 @@ import { AppDataSource } from '@/database/db';
 import { Mensaje, Usuario, Goal, Sesion, AlertaCrisis, CostePorProveedor } from '@/database/entities';
 import { NotFoundError } from '@/errors/AppError';
 import { getSystemPrompt } from '@/utils/knowledgeBase';
-import { searchKnowledge } from '@/utils/knowledgeSearch';
+import { faithIsOpen } from '@/config/faithGate';
+import { ragKindOf } from '@/config/ragKinds';
+import { buildRagQuery, createKnowledgeRetriever, formatKnowledgeContext, type KnowledgeRetriever } from '@/utils/knowledgeSearch';
 import { resolveUserId, findOwnedSession } from '@/utils/ownership';
 import { MAX_CHAT_MESSAGE_LENGTH } from '@/utils/validators';
 import { getCoachingPhase, getCoachingPhaseStep, getLegacyStageForPhase } from '@/types/coaching';
@@ -21,12 +23,15 @@ import { reportCrisisToSentry, toAlertRiskLevel, toLegacyCrisisLevel } from '@/s
 
 /** How many of the most recent stored messages are sent to the model as conversation context. */
 const HISTORY_MESSAGE_LIMIT = 20;
+/** A corpus fragment shown in one of the coach's last turns is not shown again. */
+const RAG_NO_REPEAT_TURNS = 6;
 
 export class ChatController {
   constructor(
     private router: ProviderRouter,
     private crisisDetector: CrisisDetector,
-    private budget: BudgetService = new BudgetService()
+    private budget: BudgetService = new BudgetService(),
+    private knowledge: KnowledgeRetriever = createKnowledgeRetriever()
   ) {}
 
   async chat(req: Request, res: Response, next: NextFunction): Promise<void> {
@@ -85,6 +90,7 @@ export class ChatController {
 
       // Get Goal context if session has goalId
       let goalContext = '';
+      let goalTitle = '';
       if (sesion.goalId) {
         const goalRepo = AppDataSource.getRepository(Goal);
         const goal = await goalRepo.findOne({ where: { id: sesion.goalId, usuarioId: userId } });
@@ -94,6 +100,7 @@ export class ChatController {
             goal.status = 'in_progress';
             await goalRepo.save(goal);
           }
+          goalTitle = goal.goal;
           const isEnglish = usuario.idioma === 'en';
           goalContext = isEnglish ? `
 --- GOAL CONTEXT ---
@@ -155,8 +162,8 @@ Estado: ${goal.status}
           ? 'warm, empathetic, encouraging — celebrate progress, normalize difficulty'
           : 'cálido, empático y motivador — celebra avances, normaliza la dificultad',
         directive: usuario.idioma === 'en'
-          ? 'direct, action-oriented — give clear steps, challenge complacency'
-          : 'directo y orientado a la acción — pasos claros, desafía la complacencia',
+          ? 'clear and firm about the process — keep the steps visible and name what you notice with respect; the content and every decision stay with the person, and you offer no advice they did not ask for'
+          : 'claro y firme con el proceso — mantén visibles los pasos y señala con respeto lo que observas; el contenido y las decisiones son siempre de la persona, y no das consejos que no pidió',
         socratic: usuario.idioma === 'en'
           ? 'Socratic — guide with questions, never give solutions directly'
           : 'socrático — guía con preguntas, nunca des soluciones directamente',
@@ -166,17 +173,42 @@ Estado: ${goal.status}
       };
       const styleDescription = styleMap[usuario.estiloCoaching || 'supportive'] || styleMap['supportive'];
 
-      // Search knowledge base for relevant context
-      const relevantChunks = await searchKnowledge(message, usuario.idioma, 3);
-      const knowledgeContext = relevantChunks.length > 0
-        ? `\n--- RELEVANT KNOWLEDGE BASE ---\n${relevantChunks
-            .map(c => `[${c.archivo}/${c.seccion}] ${c.contenido.substring(0, 200)}...`)
-            .join('\n')}\n---`
-        : '';
+      // DISTRESS (or a session that already received a safety reply): the coach continues, in a supportive tone.
+      const needsSupportiveTone = crisis.level === 'DISTRESS' || sesion.safetyHold;
 
       // Append client-specific context to KB system prompt
       const currentPhase = getCoachingPhase(sesion.etapaActual);
       const currentStep = getCoachingPhaseStep(currentPhase);
+
+      // Knowledge base: fragments close to what the person says, the goal and the step of the process. Not while the
+      // person is in distress: the corpus holds probing questions that do not belong in a supportive turn.
+      // Faith fragments are only available when the person has spoken about faith (config/faithGate.ts).
+      const allowFaith = faithIsOpen([...priorMessages.filter(m => m.rol === 'usuario').map(m => m.contenido), message]);
+      // Fragments the coach was shown in its last turns are not repeated.
+      const recentlyShownChunkIds = priorMessages
+        .filter(m => m.rol === 'coach')
+        .slice(-RAG_NO_REPEAT_TURNS)
+        .flatMap(m => (m.ragChunks ?? []).map(chunk => chunk.id));
+      let knowledgeContext = '';
+      let ragTrace: Array<{ id: string; archivo: string; seccion: string; similarity: number; kind: string }> = [];
+      if (this.knowledge.config.enabled && !needsSupportiveTone) {
+        const relevantChunks = await this.knowledge.search(
+          buildRagQuery({ message, phase: currentPhase, goal: goalTitle, idioma: usuario.idioma }),
+          usuario.idioma || 'es',
+          { allowFaith, phase: currentPhase, excludeIds: recentlyShownChunkIds }
+        );
+        knowledgeContext = formatKnowledgeContext(relevantChunks, usuario.idioma, this.knowledge.config.chunkMaxChars);
+        ragTrace = relevantChunks.map(chunk => ({
+          id: chunk.id,
+          archivo: chunk.archivo,
+          seccion: chunk.seccion,
+          similarity: Math.round(chunk.similarity * 1000) / 1000,
+          kind: chunk.kind ?? ragKindOf(chunk.archivo)
+        }));
+        logger.info('rag_retrieval', { sessionId, count: ragTrace.length, topSimilarity: ragTrace[0]?.similarity ?? null });
+      } else {
+        logger.info('rag_retrieval', { sessionId, count: 0, skipped: needsSupportiveTone ? 'supportive' : 'disabled' });
+      }
       const isEnglish = usuario.idioma === 'en';
       const processContext = isEnglish ? `
 --- FIVE-STEP PROCESS STATE ---
@@ -210,8 +242,6 @@ ${usuario.ocupacion ? `- Ocupación: ${usuario.ocupacion}` : ''}
 - Estilo de coaching preferido: ${styleDescription}
 - Idioma de respuesta: Español`;
 
-      // DISTRESS (or a session that already received a safety reply): the coach continues, in a supportive tone.
-      const needsSupportiveTone = crisis.level === 'DISTRESS' || sesion.safetyHold;
       if (crisis.level === 'DISTRESS') {
         logger.info('crisis_distress', { sessionId, layer: crisis.layer, indicator: crisis.indicator, classifier: crisis.classifier });
       }
@@ -276,6 +306,8 @@ ${getDegradedInstruction(toSafetyLanguage(usuario.idioma))}` : '';
       coachMessage.tokensSalida = response.tokens.output;
       // Real usage as the provider reported it; no cost (null) when the model has no listed price.
       coachMessage.costo = response.cost ?? undefined;
+      // Which corpus fragments were put in front of the model for this answer (ids and scores, never the person's text).
+      coachMessage.ragChunks = ragTrace.length > 0 ? ragTrace : null;
       coachMessage.criadoEn = new Date();
       await mensajeRepo.save(coachMessage);
       await this.recordCost(sessionId, response);

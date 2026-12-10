@@ -5,6 +5,7 @@ import { AddCrisisSafetyColumns1796841064880 } from '@/database/migrations/17968
 import { AddKnowledgeChunkContentHash1796842809967 } from '@/database/migrations/1796842809967-AddKnowledgeChunkContentHash';
 import { AddCostAccountingColumns1796849448363 } from '@/database/migrations/1796849448363-AddCostAccountingColumns';
 import { DetachCostsFromDeletedSessions1796853000000 } from '@/database/migrations/1796853000000-DetachCostsFromDeletedSessions';
+import { AddRagTraceToMessages1796855000000 } from '@/database/migrations/1796855000000-AddRagTraceToMessages';
 import { AddParentalConsentToUsers1796857000000 } from '@/database/migrations/1796857000000-AddParentalConsentToUsers';
 import { getTestDatabaseUrl } from '../setup/testDatabase';
 
@@ -60,6 +61,7 @@ const appliedMigrations = async (): Promise<string[]> =>
 const AFTER_PROGRESS = [
   'AddCostAccountingColumns1796849448363',
   'DetachCostsFromDeletedSessions1796853000000',
+  'AddRagTraceToMessages1796855000000',
   'AddParentalConsentToUsers1796857000000'
 ];
 /** How many migrations have to be reverted to take the schema back to the state before the Progress Engine. */
@@ -268,6 +270,35 @@ describe('Database migrations', () => {
         await AppDataSource.query('DELETE FROM costes_por_proveedor WHERE "sesionId" = $1 OR "sesionId" IS NULL', [ids.sessionId ?? null]);
         await AppDataSource.query('DELETE FROM sesiones WHERE id = $1', [ids.sessionId ?? null]);
         await AppDataSource.query('DELETE FROM usuarios WHERE id = $1', [ids.userId ?? null]);
+        await runner.release();
+      }
+    });
+  });
+
+  describe('AddRagTraceToMessages (which corpus fragments the coach was shown)', () => {
+    const traceColumn = async () =>
+      AppDataSource.query(
+        `SELECT data_type, is_nullable FROM information_schema.columns WHERE table_name = 'mensajes' AND column_name = 'ragChunks'`
+      );
+
+    it('adds mensajes.ragChunks as a nullable jsonb column', async () => {
+      expect(await traceColumn()).toEqual([{ data_type: 'jsonb', is_nullable: 'YES' }]);
+    });
+
+    it('has a working down, and up restores the exact schema the entities describe', async () => {
+      const runner = AppDataSource.createQueryRunner();
+      try {
+        await new AddRagTraceToMessages1796855000000().down(runner);
+        expect(await traceColumn()).toEqual([]);
+
+        await new AddRagTraceToMessages1796855000000().up(runner);
+        expect(await traceColumn()).toHaveLength(1);
+        expect((await AppDataSource.driver.createSchemaBuilder().log()).upQueries).toHaveLength(0);
+
+        // Running up again is harmless.
+        await new AddRagTraceToMessages1796855000000().up(runner);
+        expect(await traceColumn()).toHaveLength(1);
+      } finally {
         await runner.release();
       }
     });

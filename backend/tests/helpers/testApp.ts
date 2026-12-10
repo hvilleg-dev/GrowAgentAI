@@ -6,6 +6,7 @@ import { resetRateLimiters } from '@/middleware/rateLimit';
 import { resetApiRateLimiters, type ApiRateLimits } from '@/middleware/apiRateLimit';
 import { CrisisDetector } from '@/services/CrisisDetector';
 import type { ProviderRouter } from '@/services/ProviderRouter';
+import type { KnowledgeRetriever } from '@/utils/knowledgeSearch';
 import type { ChatMessage, CompletionOptions, LLMResponse } from '@/types/providers';
 import { getTestDatabaseUrl } from '../setup/testDatabase';
 
@@ -55,7 +56,9 @@ export interface TestContext {
 }
 
 /** Initializes the (test) database and builds the real Express app around a fake provider. */
-export async function buildTestApp(options: { rateLimits?: Partial<ApiRateLimits> } = {}): Promise<TestContext> {
+export async function buildTestApp(
+  options: { rateLimits?: Partial<ApiRateLimits>; knowledge?: KnowledgeRetriever } = {}
+): Promise<TestContext> {
   await initializeDatabase();
 
   // Belt and braces: the connection must be the safe test database.
@@ -68,7 +71,8 @@ export async function buildTestApp(options: { rateLimits?: Partial<ApiRateLimits
   const app = createApp({
     providerRouter: provider as unknown as ProviderRouter,
     crisisDetector: new CrisisDetector(),
-    rateLimits: options.rateLimits
+    rateLimits: options.rateLimits,
+    knowledge: options.knowledge
   });
   return { app, provider };
 }

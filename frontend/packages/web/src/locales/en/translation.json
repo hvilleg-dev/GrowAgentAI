@@ -85,6 +85,7 @@
     "completeProfile": "All fields are required. Complete your profile to get the best coaching experience.",
     "enterAge": "Enter your age",
     "currentPassword": "Current password",
+    "currentPasswordWrong": "The current password is not correct.",
     "newPassword": "New password",
     "confirmPassword": "Confirm new password",
     "coachingProfile": "Coaching Profile",
@@ -286,7 +287,9 @@
   "safety": {
     "imminent": {
       "title": "Your safety matters most right now",
-      "body": "If you are in immediate danger, call emergency services now or ask someone close to stay with you."
+      "body": "If you are in immediate danger, call emergency services now or ask someone close to stay with you.",
+      "more": "More information",
+      "less": "Hide details"
     },
     "risk": {
       "title": "You don't have to go through this alone",
