@@ -95,7 +95,7 @@ function ResourceList({ resources, onDark }: { resources?: SafetyResources | nul
       <p className={muted}>
         {t('safety.directoryLead', 'Más líneas de ayuda en todo el mundo:')}{' '}
         <a href={directory} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
-          {directory.replace(/^https:\/\//i, '')}
+          {directory.replace(/^https:\/\//i, '').replace(/\/$/, '')}
         </a>
       </p>
     </div>
@@ -132,7 +132,7 @@ export default function SafetySupport({ level, resources }: Props) {
       data-testid="safety-risk-card"
       className="bg-amber-50 dark:bg-amber-900/20 border-b border-amber-200 dark:border-amber-700 text-amber-900 dark:text-amber-100 px-4 py-3"
     >
-      <summary className="cursor-pointer font-semibold">{t('safety.risk.title', 'No tienes que pasar por esto solo/a')}</summary>
+      <summary className="cursor-pointer font-semibold">{t('safety.risk.title', 'No tienes que pasar por esto sin apoyo')}</summary>
       <p className="text-sm my-2">
         {t('safety.risk.body', 'Hay personas preparadas para escucharte ahora mismo. Puedes contactarlas gratis y de forma confidencial.')}
       </p>

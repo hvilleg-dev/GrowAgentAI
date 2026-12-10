@@ -67,7 +67,7 @@ describe('resources the server could not resolve', () => {
     const { container } = render(<SafetySupport level={level} resources={unknownCountry} />)
 
     expect(container.textContent).toContain('Llama al número de emergencias de tu país.')
-    expect(screen.getByRole('link', { name: 'findahelpline.com/' }).getAttribute('href')).toBe('https://findahelpline.com/')
+    expect(screen.getByRole('link', { name: 'findahelpline.com' }).getAttribute('href')).toBe('https://findahelpline.com/')
     expect(container.querySelector('a[href^="tel:"]')).toBeNull()
     expect(container.textContent).not.toMatch(/\d/)
   })
@@ -77,7 +77,7 @@ describe('resources the server could not resolve', () => {
 
     expect(container.textContent).toContain('safety.contactEmergency')
     expect(container.querySelector('a[href^="tel:"]')).toBeNull()
-    expect(screen.getByRole('link', { name: 'findahelpline.com/' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'findahelpline.com' })).toBeTruthy()
   })
 })
 

@@ -9,7 +9,6 @@ import { useGoals } from '@/hooks/useGoals'
 import { useSessionTimer } from '@/hooks/useSessionTimer'
 import { setCurrentSession, setLastActivity } from '@/store/slices/sessionsSlice'
 import { useNotification } from '@/hooks/useNotification'
-import CrisisIndicator from '@/components/CrisisIndicator'
 import SafetySupport from '@/components/chat/SafetySupport'
 import { isBlockingCrisis } from '@/utils/safetyState'
 import MessageBubble from '@/components/MessageBubble'
@@ -622,7 +621,6 @@ export default function ChatPage() {
                   {t('chat.endSession', 'Terminar sesión')}
                 </button>
               )}
-              {crisisLevel && crisisLevel !== 'ninguno' && <CrisisIndicator level={crisisLevel} />}
             </div>
           </div>
 
@@ -705,7 +703,7 @@ export default function ChatPage() {
               <p>{t('chat.startConversation')}</p>
             </div>
           ) : (
-            messages.map((message) => <MessageBubble key={message.id} message={message} crisisLevel={message.crisisLevel} />)
+            messages.map((message) => <MessageBubble key={message.id} message={message} />)
           )}
           {isChatLoading && messages.length > 0 && (
             <p className="text-xs text-gray-500 dark:text-gray-400" aria-live="polite">

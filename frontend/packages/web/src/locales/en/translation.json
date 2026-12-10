@@ -215,13 +215,6 @@
     "instructionsLabel": "📖 Instructions",
     "instructions": "Instructions"
   },
-  "crisis": {
-    "lowRisk": "Low Risk",
-    "mediumRisk": "Medium Risk",
-    "highRisk": "High Risk",
-    "criticalRisk": "Critical Risk",
-    "noRisk": "No risk"
-  },
   "instructions": {
     "title": "Instructions",
     "howToUse": "How to use this application",
