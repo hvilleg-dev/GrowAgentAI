@@ -20,6 +20,7 @@ import logger from '@/utils/logger';
 import { isBlockingLevel, type CrisisAssessment } from '@/services/crisis/types';
 import { buildSafetyReply, getSupportiveInstruction, resolveResources, toSafetyLanguage } from '@/services/crisis/safetyConfig';
 import { reportCrisisToSentry, toAlertRiskLevel, toLegacyCrisisLevel } from '@/services/crisis/crisisReporting';
+import { ageGuidance } from '@/config/ageBands';
 
 /** How many of the most recent stored messages are sent to the model as conversation context. */
 const HISTORY_MESSAGE_LIMIT = 20;
@@ -222,6 +223,7 @@ Estado: ${goal.status}
 USER PROFILE FOR THIS SESSION:
 - Name: ${usuario.nombre}
 - Age: ${usuario.edad || 'not provided'}
+${ageGuidance(usuario.edad, 'en')}
 - Gender: ${usuario.genero || 'not provided'}
 ${usuario.ocupacion ? `- Occupation: ${usuario.ocupacion}` : ''}
 - Preferred coaching style: ${styleDescription}
@@ -237,6 +239,7 @@ ${usuario.ocupacion ? `- Occupation: ${usuario.ocupacion}` : ''}
 PERFIL DEL CLIENTE EN ESTA SESIÓN:
 - Nombre: ${usuario.nombre}
 - Edad: ${usuario.edad || 'no indicada'}
+${ageGuidance(usuario.edad, 'es')}
 - Género: ${usuario.genero || 'no indicado'}
 ${usuario.ocupacion ? `- Ocupación: ${usuario.ocupacion}` : ''}
 - Estilo de coaching preferido: ${styleDescription}
