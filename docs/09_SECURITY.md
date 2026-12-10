@@ -143,7 +143,7 @@ the real client IP comes from; set it to match your proxy chain so the per-IP li
 Kept consistent with [SECURITY.md](../SECURITY.md):
 
 - Audit logging.
-- Personal-data export and account-deletion endpoints, and a consent flow (see [Compliance status](10_COMPLIANCE.md)).
+- A consent flow (see [Compliance status](10_COMPLIANCE.md)); personal-data export and account deletion exist (`GET /api/auth/export`, `DELETE /api/auth/account`).
 - Input validation is not yet applied uniformly to every endpoint.
 - Static analysis, container scanning and independent penetration testing.
 

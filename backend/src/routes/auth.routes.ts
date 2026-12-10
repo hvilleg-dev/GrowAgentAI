@@ -15,6 +15,7 @@ import {
   TwoFactorTokenClaims
 } from '@/middleware/auth.middleware';
 import { consumeTwoFactorToken } from '@/utils/twoFactorTokenStore';
+import { exportAccountData, deleteAccount } from '@/utils/accountData';
 import { createRateLimiter, clientIp } from '@/middleware/rateLimit';
 import { parseCountry } from '@/utils/validators';
 import { hashPassword, verifyPassword, burnPasswordCheck, MAX_PASSWORD_LENGTH } from '@/utils/password';
@@ -485,6 +486,83 @@ export function createAuthRoutes(): Router {
       res.status(200).json({ message: '2FA disabled' });
     } catch (error) {
       logger.error('Disable 2FA error:', error);
+      next(error);
+    }
+  });
+
+  // Download everything the service keeps about the caller. Heavy (every message), so one per minute per user.
+  const exportPerUser = createRateLimiter({
+    name: 'account-export',
+    windowMs: 60 * 1000,
+    max: 1,
+    countSuccessful: true,
+    key: req => `${(req as AuthRequest).userId}`
+  });
+  router.get('/export', authMiddleware, exportPerUser, async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const data = await exportAccountData((req as AuthRequest).userId as string);
+      if (!data.profile) {
+        res.status(404).json({ error: 'User not found' });
+        return;
+      }
+      res.setHeader('Content-Disposition', `attachment; filename="growagentai-datos-${data.exportedAt.slice(0, 10)}.json"`);
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(200).json(data);
+    } catch (error) {
+      logger.error('Account export error:', error);
+      next(error);
+    }
+  });
+
+  // Close the account and erase its data. Irreversible, so it asks for the password again (and the 2FA code when 2FA is on).
+  const deleteAccountPerUser = createRateLimiter({
+    name: 'delete-account',
+    windowMs: FIFTEEN_MINUTES,
+    max: 5,
+    key: req => `${clientIp(req)}|${(req as AuthRequest).userId}`
+  });
+  router.delete('/account', authMiddleware, deleteAccountPerUser, async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { currentPassword, code } = req.body ?? {};
+      const userId = (req as AuthRequest).userId as string;
+
+      if (!isPasswordInput(currentPassword)) {
+        res.status(400).json({ error: 'Missing required field: currentPassword', code: 'REAUTH_REQUIRED' });
+        return;
+      }
+
+      const usuario = await usuarioRepo.findOne({ where: { id: userId } });
+      if (!usuario) {
+        res.status(404).json({ error: 'User not found' });
+        return;
+      }
+
+      const check = await verifyPassword(currentPassword.trim(), usuario.passwordHash);
+      if (!check.valid) {
+        res.status(401).json({ error: 'Current password is incorrect', code: 'INVALID_PASSWORD' });
+        return;
+      }
+
+      if (usuario.twoFactorEnabled && usuario.twoFactorSecret) {
+        if (typeof code !== 'string' || !code.trim()) {
+          res.status(400).json({ error: 'Missing required field: code', code: 'REAUTH_REQUIRED' });
+          return;
+        }
+        if (!isValidTotp(usuario.twoFactorSecret, code.trim())) {
+          res.status(401).json({ error: 'Invalid 2FA code', code: 'INVALID_2FA_CODE' });
+          return;
+        }
+      }
+
+      const deleted = await deleteAccount(userId);
+      if (!deleted) {
+        res.status(404).json({ error: 'User not found' });
+        return;
+      }
+      logger.info('Account deleted by its owner');
+      res.status(200).json({ message: 'Account deleted' });
+    } catch (error) {
+      logger.error('Delete account error:', error);
       next(error);
     }
   });
