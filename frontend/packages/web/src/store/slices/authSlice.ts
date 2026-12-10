@@ -5,6 +5,7 @@ import type { User, AuthResponse } from '@/types'
 import { resetSessions } from './sessionsSlice'
 import { resetChat } from './chatSlice'
 import { clearStoredSessionCrisis } from '@/utils/safetyState'
+import { ageErrorKeyFromCode } from '@/config/ageGate'
 
 interface AuthState {
   token: string | null
@@ -56,7 +57,7 @@ export const login = createAsyncThunk(
 export const register = createAsyncThunk(
   'auth/register',
   async (
-    { email, password, name, pais }: { email: string; password: string; name: string; pais?: string },
+    { email, password, name, edad, parentalConsent, pais }: { email: string; password: string; name: string; edad: number; parentalConsent?: boolean; pais?: string },
     { rejectWithValue },
   ) => {
     try {
@@ -64,6 +65,9 @@ export const register = createAsyncThunk(
         email,
         password,
         name,
+        edad,
+        // Only for 16 and 17: the statement that their parents or guardians authorize the use.
+        ...(parentalConsent ? { parentalConsent: true } : {}),
         // Optional: only sent when the person chose a country (used to pick help resources).
         ...(pais ? { pais } : {}),
       })
@@ -71,7 +75,10 @@ export const register = createAsyncThunk(
       localStorage.setItem('user', JSON.stringify(response.data.user))
       return response.data
     } catch (error: any) {
-      const errorMsg = error.response?.data?.error ||
+      // An age problem is reported by its code, so the form can show it in the person's language.
+      const code = error.response?.data?.code
+      const errorMsg = (ageErrorKeyFromCode(code) ? code : undefined) ||
+                       error.response?.data?.error ||
                        error.response?.data?.message ||
                        'Registration failed'
       return rejectWithValue(errorMsg)

@@ -12,6 +12,7 @@ import { isSafetyCountry } from '@/config/safetyCountries'
 import { setUser } from '@/store/slices/authSlice'
 import DisableTwoFactorForm, { type DisableTwoFactorCredentials } from '@/components/DisableTwoFactorForm'
 import { disableTwoFactorErrorKey } from '@/utils/twoFactorErrors'
+import { ageProblem, ageErrorKeyFromCode, needsParentalConsent, parseAge, MIN_AGE, MAX_AGE } from '@/config/ageGate'
 
 export default function SettingsPage() {
   const { t, i18n } = useTranslation()
@@ -50,6 +51,10 @@ export default function SettingsPage() {
   const [pais, setPais] = useState(user?.pais || '')
   const [profileSuccess, setProfileSuccess] = useState(false)
   const [profileError, setProfileError] = useState<string | null>(null)
+  const [parentalConsent, setParentalConsent] = useState(false)
+  // The authorization is asked only when the age changes to 16 or 17: the stored one was already accepted.
+  const parsedEdad = parseAge(edad)
+  const askParentalConsent = needsParentalConsent(parsedEdad) && parsedEdad !== (user?.edad ?? null)
 
   // Load 2FA status from profile on mount
   useEffect(() => {
@@ -126,9 +131,12 @@ export default function SettingsPage() {
     mutationFn: async () => {
       if (!user?.id) throw new Error('No user ID')
       if (!edad || !genero || !estiloCoaching) throw new Error('Age, gender, and coaching style are required')
+      const problem = parsedEdad === user.edad ? null : ageProblem(edad, parentalConsent)
+      if (problem) throw Object.assign(new Error(t(problem)), { ageProblem: true })
       await apiClient.put('/api/auth/profile', {
         userId: user.id,
         edad: parseInt(String(edad)),
+        ...(askParentalConsent && parentalConsent ? { parentalConsent: true } : {}),
         genero,
         ocupacion: ocupacion || undefined,
         estiloCoaching,
@@ -143,7 +151,8 @@ export default function SettingsPage() {
       setTimeout(() => setProfileSuccess(false), 3000)
     },
     onError: (error: any) => {
-      setProfileError(error.message || 'Error updating profile')
+      const key = ageErrorKeyFromCode(error?.response?.data?.code)
+      setProfileError(key ? t(key) : error.message || 'Error updating profile')
     }
   })
 
@@ -324,13 +333,25 @@ export default function SettingsPage() {
               </label>
               <input
                 type="number"
-                min="13"
-                max="120"
+                min={MIN_AGE}
+                max={MAX_AGE}
                 value={edad}
                 onChange={(e) => setEdad(e.target.value)}
                 className="w-full px-3 py-2 sm:py-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 min-h-[44px] text-sm sm:text-base"
                 placeholder={t('profile.enterAge')}
               />
+              {askParentalConsent && (
+                <label className="mt-3 flex items-start gap-2 text-sm text-gray-700 dark:text-gray-300">
+                  <input
+                    type="checkbox"
+                    data-testid="profile-parental-consent"
+                    checked={parentalConsent}
+                    onChange={(e) => setParentalConsent(e.target.checked)}
+                    className="mt-1 h-4 w-4"
+                  />
+                  <span>{t('age.parentalConsent')}</span>
+                </label>
+              )}
             </div>
 
             {/* Gender */}

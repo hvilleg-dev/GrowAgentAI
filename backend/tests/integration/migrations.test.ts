@@ -6,6 +6,7 @@ import { AddKnowledgeChunkContentHash1796842809967 } from '@/database/migrations
 import { AddCostAccountingColumns1796849448363 } from '@/database/migrations/1796849448363-AddCostAccountingColumns';
 import { DetachCostsFromDeletedSessions1796853000000 } from '@/database/migrations/1796853000000-DetachCostsFromDeletedSessions';
 import { AddRagTraceToMessages1796855000000 } from '@/database/migrations/1796855000000-AddRagTraceToMessages';
+import { AddParentalConsentToUsers1796857000000 } from '@/database/migrations/1796857000000-AddParentalConsentToUsers';
 import { getTestDatabaseUrl } from '../setup/testDatabase';
 
 const ENTITY_TABLES = [
@@ -60,7 +61,8 @@ const appliedMigrations = async (): Promise<string[]> =>
 const AFTER_PROGRESS = [
   'AddCostAccountingColumns1796849448363',
   'DetachCostsFromDeletedSessions1796853000000',
-  'AddRagTraceToMessages1796855000000'
+  'AddRagTraceToMessages1796855000000',
+  'AddParentalConsentToUsers1796857000000'
 ];
 /** How many migrations have to be reverted to take the schema back to the state before the Progress Engine. */
 const REVERT_TO_BEFORE_PROGRESS = PROGRESS_MIGRATIONS.length + AFTER_PROGRESS.length;
@@ -296,6 +298,34 @@ describe('Database migrations', () => {
         // Running up again is harmless.
         await new AddRagTraceToMessages1796855000000().up(runner);
         expect(await traceColumn()).toHaveLength(1);
+      } finally {
+        await runner.release();
+      }
+    });
+  });
+
+  describe('AddParentalConsentToUsers (when a 16 or 17 year old stated their parents authorize the use)', () => {
+    const consentColumn = async () =>
+      AppDataSource.query(
+        `SELECT data_type, is_nullable FROM information_schema.columns WHERE table_name = 'usuarios' AND column_name = 'consentimientoParentalEn'`
+      );
+
+    it('adds usuarios.consentimientoParentalEn as a nullable timestamp', async () => {
+      expect(await consentColumn()).toEqual([{ data_type: 'timestamp without time zone', is_nullable: 'YES' }]);
+    });
+
+    it('has a working down, and up restores the exact schema the entities describe', async () => {
+      const runner = AppDataSource.createQueryRunner();
+      try {
+        await new AddParentalConsentToUsers1796857000000().down(runner);
+        expect(await consentColumn()).toEqual([]);
+
+        await new AddParentalConsentToUsers1796857000000().up(runner);
+        expect(await consentColumn()).toHaveLength(1);
+        expect((await AppDataSource.driver.createSchemaBuilder().log()).upQueries).toHaveLength(0);
+
+        await new AddParentalConsentToUsers1796857000000().up(runner); // running it again is harmless
+        expect(await consentColumn()).toHaveLength(1);
       } finally {
         await runner.release();
       }

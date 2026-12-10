@@ -96,7 +96,8 @@ In the tables below "Null" is `NO` for `NOT NULL` columns. `PK` = primary key.
 | `avatar` | `varchar` | yes | | |
 | `idioma` | `varchar(2)` | NO | `'es'` | |
 | `tema` | `varchar(10)` | NO | `'light'` | |
-| `edad` | `integer` | yes | | |
+| `edad` | `integer` | yes | | Declared by the person. Required at registration (16 or over) |
+| `consentimientoParentalEn` | `timestamp` | yes | | When a person of 16 or 17 stated that their parents or guardians authorize the use. NULL for adults and for accounts created before the rule. Never returned by the API |
 | `genero` | `varchar(20)` | yes | | |
 | `ocupacion` | `varchar(100)` | yes | | |
 | `estiloCoaching` | `varchar(50)` | yes | | |
@@ -269,6 +270,7 @@ An integration test (`tests/integration/migrations.test.ts`) enforces this: it a
 | `Baseline1796688000000` | Creates the eight entity tables, their enum types and foreign keys, and the `vector` extension (if missing). | Throws: the baseline cannot be reverted; restore from a backup instead. |
 | `AddKnowledgeChunks1796688000001` | Creates `knowledge_chunks` (empty) and its two indexes, and the `vector` extension (if missing). | Drops `knowledge_chunks`. |
 | `AddRagTraceToMessages1796855000000` | Adds the nullable `jsonb` column `mensajes.ragChunks` (which corpus fragments an answer was built with). Additive. | Drops the column (the trace is lost). |
+| `AddParentalConsentToUsers1796857000000` | Adds the nullable `timestamp` column `usuarios.consentimientoParentalEn`. Additive. | Drops the column (the record of the statements is lost). |
 
 #### The baseline
 

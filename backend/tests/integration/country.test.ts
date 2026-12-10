@@ -22,7 +22,7 @@ describe('Optional country of a user (used to pick help resources)', () => {
   const register = (extra: Record<string, unknown>) =>
     request(app)
       .post('/api/auth/register')
-      .send({ nombre: 'Ana Prueba', email: `ana-${Date.now()}-${Math.random()}@test.local`, password: 'correct-horse-battery', ...extra });
+      .send({ nombre: 'Ana Prueba', email: `ana-${Date.now()}-${Math.random()}@test.local`, password: 'correct-horse-battery', edad: 30, ...extra });
 
   const storedCountry = async (userId: string) => (await AppDataSource.query('SELECT pais FROM usuarios WHERE id = $1', [userId]))[0].pais;
 
@@ -110,7 +110,7 @@ describe('Optional country of a user (used to pick help resources)', () => {
   describe('login', () => {
     it('returns the stored country with the user', async () => {
       const email = `login-${Date.now()}@test.local`;
-      await request(app).post('/api/auth/register').send({ nombre: 'Luis Prueba', email, password: 'correct-horse-battery', pais: 'CL' });
+      await request(app).post('/api/auth/register').send({ nombre: 'Luis Prueba', email, password: 'correct-horse-battery', edad: 30, pais: 'CL' });
       const res = await request(app).post('/api/auth/login').send({ email, password: 'correct-horse-battery' });
       expect(res.status).toBe(200);
       expect(res.body.user.pais).toBe('CL');
