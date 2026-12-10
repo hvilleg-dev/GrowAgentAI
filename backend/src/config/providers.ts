@@ -29,7 +29,7 @@ export function buildProviderConfigs(env: NodeJS.ProcessEnv = process.env): Prov
   ];
 
   // An explicitly empty value disables the fallback; the new name wins over the old one.
-  const openaiFallbackModel = env.LLM_MODEL_FALLBACK ?? env.OPENAI_FALLBACK_MODEL ?? 'gpt-5.6-luna';
+  const openaiFallbackModel = env.LLM_MODEL_FALLBACK ?? env.OPENAI_FALLBACK_MODEL ?? 'gpt-6.1-terra';
   if (openaiFallbackModel) {
     providers.push({
       provider: 'openai',

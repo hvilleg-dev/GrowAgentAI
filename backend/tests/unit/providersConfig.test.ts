@@ -3,11 +3,11 @@ import { buildClassifierConfig, buildProviderConfigs } from '@/config/providers'
 describe('buildProviderConfigs (hotfix gpt-6-luna, decision D3)', () => {
   const base = { OPENAI_API_KEY: 'sk-test' } as NodeJS.ProcessEnv;
 
-  it('defaults to gpt-6-luna with a gpt-5.6-luna fallback, both without reasoning', () => {
+  it('defaults to gpt-6-luna with a gpt-6.1-terra fallback, both without reasoning', () => {
     const [primary, fallback, ...rest] = buildProviderConfigs(base);
 
     expect(primary).toMatchObject({ provider: 'openai', id: 'openai', model: 'gpt-6-luna', reasoningEffort: 'none', maxCompletionTokens: 2048 });
-    expect(fallback).toMatchObject({ provider: 'openai', id: 'openai-fallback', model: 'gpt-5.6-luna', reasoningEffort: 'none' });
+    expect(fallback).toMatchObject({ provider: 'openai', id: 'openai-fallback', model: 'gpt-6.1-terra', reasoningEffort: 'none' });
     expect(rest).toHaveLength(0);
   });
 

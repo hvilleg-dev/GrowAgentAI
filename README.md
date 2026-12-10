@@ -22,7 +22,7 @@
 
 ### AI providers
 OpenAI is the primary provider (`gpt-6-luna` by default) with a second OpenAI model as automatic fallback
-(`gpt-5.6-luna`). Anthropic Claude is optional and is only registered when both `ANTHROPIC_API_KEY` and
+(`gpt-6.1-terra`). Anthropic Claude is optional and is only registered when both `ANTHROPIC_API_KEY` and
 `ANTHROPIC_MODEL` are set. Models and reasoning effort are configured through environment variables
 (see `backend/.env.example` and `backend/src/config/providers.ts`). Streaming responses are not implemented.
 

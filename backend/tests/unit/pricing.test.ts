@@ -38,7 +38,7 @@ describe('versioned pricing file (config/llm_pricing.json)', () => {
       'gpt-6-luna', 'gpt-6.1-terra', 'gpt-6.2-astra', 'gpt-6.2-sol'
     ]);
     // A model without a verified price is recorded with a null cost, never a guessed one.
-    expect(computeCost('gpt-5.6-luna', { input: 1_000, output: 100, cached: 0 })).toBeNull();
+    expect(computeCost('unlisted-model', { input: 1_000, output: 100, cached: 0 })).toBeNull();
   });
 
   it('computes the cost of a Claude call from the real file, cached tokens at the cached rate', () => {
@@ -72,7 +72,7 @@ describe('computeCost', () => {
   });
 
   it('returns null, not a guess, for a model without a listed price', () => {
-    expect(computeCost('gpt-5.6-luna', { input: 1000, output: 1000, cached: 0 }, table)).toBeNull();
+    expect(computeCost('unlisted-model', { input: 1000, output: 1000, cached: 0 }, table)).toBeNull();
     expect(computeCost('', { input: 1000, output: 1000, cached: 0 }, table)).toBeNull();
     expect(computeCost('gpt-6-luna-mini', { input: 1000, output: 1000, cached: 0 })).toBeNull();
   });

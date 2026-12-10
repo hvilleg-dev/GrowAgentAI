@@ -23,7 +23,7 @@
 
 ### Proveedores de IA
 OpenAI es el proveedor principal (`gpt-6-luna` por defecto) y un segundo modelo de OpenAI actúa como respaldo
-automático (`gpt-5.6-luna`). Anthropic Claude es opcional: solo se registra si están definidas `ANTHROPIC_API_KEY`
+automático (`gpt-6.1-terra`). Anthropic Claude es opcional: solo se registra si están definidas `ANTHROPIC_API_KEY`
 y `ANTHROPIC_MODEL`. Los modelos y el esfuerzo de razonamiento se configuran con variables de entorno
 (ver `backend/.env.example` y `backend/src/config/providers.ts`). Las respuestas en streaming no están implementadas.
 
