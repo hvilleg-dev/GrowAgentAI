@@ -144,6 +144,7 @@ In the tables below "Null" is `NO` for `NOT NULL` columns. `PK` = primary key.
 | `tokensSalida` | `integer` | yes | | |
 | `proveedor` | `varchar(20)` | yes | | |
 | `costo` | `numeric(10,6)` | yes | | |
+| `ragChunks` | `jsonb` | yes | | Coach messages only: the corpus fragments the model was shown (`[{ id, archivo, seccion, similarity }]`). No text of the person. NULL when none was used. Not sent to the client |
 | `criadoEn` | `timestamp` | NO | `now()` | |
 
 #### `incrustaciones` (entity `Incrustacion`)
@@ -267,6 +268,7 @@ An integration test (`tests/integration/migrations.test.ts`) enforces this: it a
 |---|---|---|
 | `Baseline1796688000000` | Creates the eight entity tables, their enum types and foreign keys, and the `vector` extension (if missing). | Throws: the baseline cannot be reverted; restore from a backup instead. |
 | `AddKnowledgeChunks1796688000001` | Creates `knowledge_chunks` (empty) and its two indexes, and the `vector` extension (if missing). | Drops `knowledge_chunks`. |
+| `AddRagTraceToMessages1796855000000` | Adds the nullable `jsonb` column `mensajes.ragChunks` (which corpus fragments an answer was built with). Additive. | Drops the column (the trace is lost). |
 
 #### The baseline
 
