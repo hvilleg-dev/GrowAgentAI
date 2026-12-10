@@ -34,7 +34,7 @@ type RegisterFormData = z.infer<typeof registerSchema>
 export default function RegisterPage() {
   const dispatch = useDispatch<AppDispatch>()
   const navigate = useNavigate()
-  const { loading, error } = useSelector((state: RootState) => state.auth)
+  const { loading } = useSelector((state: RootState) => state.auth)
   const { t } = useTranslation()
   const [serverError, setServerError] = useState<string | null>(null)
   const [ageError, setAgeError] = useState<AgeErrorKey | null>(null)
