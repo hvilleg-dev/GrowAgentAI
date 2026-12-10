@@ -85,6 +85,7 @@
     "completeProfile": "All fields are required. Complete your profile to get the best coaching experience.",
     "enterAge": "Enter your age",
     "currentPassword": "Current password",
+    "currentPasswordWrong": "The current password is not correct.",
     "newPassword": "New password",
     "confirmPassword": "Confirm new password",
     "coachingProfile": "Coaching Profile",

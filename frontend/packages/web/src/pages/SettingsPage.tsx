@@ -115,7 +115,10 @@ export default function SettingsPage() {
       setTimeout(() => setPasswordSuccess(false), 3000)
     },
     onError: (error: any) => {
-      setPasswordError(error.message || 'Error changing password')
+      // 401 here means the current password was wrong (the session is fine): say so instead of the raw HTTP error.
+      setPasswordError(
+        error?.response?.status === 401 ? t('profile.currentPasswordWrong') : error.message || 'Error changing password'
+      )
     }
   })
 
