@@ -9,6 +9,14 @@ import { createSessionRoutes } from '@/routes/session.routes';
 import { createAuthRoutes } from '@/routes/auth.routes';
 import { createGoalRoutes } from '@/routes/goal.routes';
 import { createFeedbackRoutes } from '@/routes/feedback.routes';
+import {
+  createCommitmentRoutes,
+  createMilestoneRoutes,
+  createCheckInRoutes,
+  createInsightRoutes,
+  createSnapshotRoutes,
+  createAnalyticsRoutes
+} from '@/routes/progress.routes';
 import { AppError } from '@/errors/AppError';
 import { authMiddleware } from '@/middleware/auth.middleware';
 import { ApiRateLimits, createApiRateLimiters, parseApiRateLimits } from '@/middleware/apiRateLimit';
@@ -123,6 +131,13 @@ export function createApp({ providerRouter, crisisDetector, port, rateLimits, bu
   app.use('/api/sessions', authMiddleware, limiters.user, createSessionRoutes());
   app.use('/api/goals', authMiddleware, limiters.user, createGoalRoutes());
   app.use('/api/feedback', authMiddleware, limiters.user, createFeedbackRoutes());
+  // Progress Engine (F3.1).
+  app.use('/api/commitments', authMiddleware, limiters.user, createCommitmentRoutes());
+  app.use('/api/milestones', authMiddleware, limiters.user, createMilestoneRoutes());
+  app.use('/api/check-ins', authMiddleware, limiters.user, createCheckInRoutes());
+  app.use('/api/insights', authMiddleware, limiters.user, createInsightRoutes());
+  app.use('/api/progress-snapshots', authMiddleware, limiters.user, createSnapshotRoutes());
+  app.use('/api/analytics', authMiddleware, limiters.user, createAnalyticsRoutes());
 
   // Sentry error handler (before custom error handler)
   app.use(Sentry.Handlers.errorHandler());
