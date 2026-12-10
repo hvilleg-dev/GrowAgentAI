@@ -10,11 +10,14 @@ GrowAgentAI distingue tres elementos que no deben confundirse:
 
 ## Flujo de consulta en ejecución
 
-1. `ChatController` recibe el mensaje del usuario.
-2. Llama a `searchKnowledge(message, idioma, 3)`.
-3. `knowledgeSearch.ts` genera el embedding de la consulta con `text-embedding-3-small`.
-4. Ejecuta una consulta contra `knowledge_chunks`, filtra por idioma y ordena por distancia coseno usando el operador pgvector `<=>`.
-5. Los fragmentos recuperados se incorporan al contexto del agente.
+1. `ChatController` recibe el mensaje del usuario. Si la persona está en malestar (`DISTRESS`) o la sesión tiene `safetyHold`, **no se consulta el corpus** (contiene preguntas de indagación que no corresponden a un turno de acompañamiento), y tampoco si `RAG_ENABLED` está apagado.
+2. Construye la consulta con `buildRagQuery`: el mensaje, la meta de la sesión (hasta 200 caracteres) y el paso del proceso (por ejemplo «Paso del coaching: explorar»), con un máximo de 2000 caracteres.
+3. `knowledgeSearch.ts` genera el embedding de la consulta con `text-embedding-3-small`. La caché de embeddings usa como clave el hash del texto completo y el modelo, y está acotada a 256 entradas (LRU).
+4. Ejecuta una consulta contra `knowledge_chunks`, filtra por idioma, ordena por distancia coseno con el operador pgvector `<=>`, toma los `RAG_TOP_K` más cercanos (por defecto 4) y descarta los que no llegan a `RAG_MIN_SIMILARITY` (por defecto 0,30). Si ninguno llega, no se añade nada al prompt.
+5. `formatKnowledgeContext` incorpora al contexto el texto de cada fragmento, **hasta `RAG_CHUNK_MAX_CHARS` caracteres (800)**, numerado y **sin nombre de archivo ni título de sección**, con la indicación de usarlo solo como inspiración: sin citarlo ni copiarlo, con una pregunta como máximo y manteniendo las reglas del coach.
+6. La respuesta del coach guarda en `mensajes.ragChunks` qué fragmentos se mostraron al modelo (id, archivo, sección y similitud; nunca texto de la persona), para poder investigar una respuesta rara. Ese campo no se envía al cliente en el historial.
+
+El umbral de 0,30 es un valor inicial: hay que calibrarlo con el corpus real (consultas de ejemplo y sus similitudes) antes de darlo por bueno.
 
 La consulta no lee los documentos de `.internal` ni necesita que esa carpeta exista dentro del contenedor.
 
@@ -45,6 +48,12 @@ La escritura (altas y `--prune`) se hace en una sola transacción. La indexació
 Si la búsqueda en `knowledge_chunks` falla (tabla ausente u otro error), el chat sigue respondiendo sin contexto RAG, pero se registra un log de nivel `error` y se envía un evento a Sentry (sin el texto del mensaje del usuario).
 
 ## Variables de entorno
+
+- `RAG_ENABLED` (por defecto `true`): `false`, `0`, `off` o `no` apagan la recuperación; el chat sigue funcionando sin fragmentos. Sirve de interruptor sin tocar el código (basta reiniciar).
+- `RAG_TOP_K` (4, de 1 a 8): cuántos fragmentos se recuperan por turno.
+- `RAG_MIN_SIMILARITY` (0,30, de 0 a 1): similitud coseno mínima para usar un fragmento.
+- `RAG_CHUNK_MAX_CHARS` (800, de 200 a 2000): cuánto de cada fragmento ve el modelo.
+- Un valor inválido o fuera de rango se ignora y se usa el valor por defecto.
 
 - `GROW_PROMPTS_PATH`: ruta de los prompts de sistema runtime. En Docker normalmente `/app/base_conocimientos`.
 - `GROW_KB_SOURCE_PATH`: ruta local del corpus fuente, leída únicamente por el script manual `seed:kb`.
