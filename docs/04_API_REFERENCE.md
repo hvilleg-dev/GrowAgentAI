@@ -94,6 +94,8 @@ token is rejected as a `tempToken`.
 | POST | `/api/auth/verify-2fa` | temp token, or session token with `setupMode` | Verify a TOTP code |
 | POST | `/api/auth/logout` | none | Acknowledge logout |
 | POST | `/api/auth/change-password` | session | Change password |
+| GET | `/api/auth/export` | session | Download all the caller's data (JSON file) |
+| DELETE | `/api/auth/account` | session | Close the account and erase its data |
 | PUT | `/api/auth/language` | session | Set language |
 | PUT | `/api/auth/theme` | session | Set theme |
 | PUT | `/api/auth/profile` | session | Update coaching profile |
@@ -187,6 +189,14 @@ No auth, no body. `200`: `{ "success": true, "message": "Logged out" }`.
 
 Body: `currentPassword`, `newPassword` (non-blank strings, at most 1024 characters). `200`:
 `{ "message": "Password changed successfully" }`. Errors: `400`, `401` (`Current password is incorrect`), `403`, `404`, `429`.
+
+### GET /api/auth/export
+
+Downloads everything the service keeps about the caller as one JSON file (`Content-Disposition: attachment`, `Cache-Control: no-store`): profile (without the password hash or the 2FA secret), sessions, messages, crisis alerts, goals with their milestones, check-ins, commitments and events, progress snapshots, session insights and analytics events. It is read in one transaction, so it is a consistent snapshot. Only the caller's rows are included. `200` with `{ exportedAt, format: "growagentai-export-1", profile, sessions, messages, crisisAlerts, goals, milestones, checkIns, commitments, commitmentEvents, progressSnapshots, sessionInsights, analyticsEvents }`. Errors: `401`, `404`, `429` (one download per minute).
+
+### DELETE /api/auth/account
+
+Closes the account and erases its data, all or nothing: messages and their embeddings, crisis alerts, sessions (with their insights), goals (with milestones, check-ins, snapshots and commitments), analytics events and the user. Body: `currentPassword`, and `code` (current TOTP code) when 2FA is on. `200`: `{ "message": "Account deleted" }`. Errors: `400` (`REAUTH_REQUIRED`), `401` (`INVALID_PASSWORD`, `INVALID_2FA_CODE`), `404`, `429`. The AI cost rows (tokens and dollars, no text and no person) are kept without the link to the session. The token stops working because the user no longer exists. Backups taken outside the application are not touched.
 
 ### PUT /api/auth/language and PUT /api/auth/theme
 
@@ -425,6 +435,8 @@ Limiters on `/api/auth` (fixed windows):
 | `POST /register` | 20 per hour per IP | Every request |
 | `POST /change-password` | 5 per 15 minutes per IP and user | Failed attempts only |
 | `POST /verify-2fa` | 10 per 15 minutes per IP and user | Failed attempts only |
+| `GET /export` | 1 per minute per user | Every request |
+| `DELETE /account` | 5 per 15 minutes per IP and user | Failed attempts only |
 
 Response differences:
 

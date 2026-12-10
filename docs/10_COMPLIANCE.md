@@ -12,7 +12,7 @@ that data goes, and what an operator would need to put in place before serving u
 
 | Regulation / standard | Status | Notes |
 |---|---|---|
-| GDPR / UK GDPR | **Not compliant yet** | No personal-data export, no account-deletion endpoint, no consent flow, no processing documentation. |
+| GDPR / UK GDPR | **Not compliant yet** | Personal-data export and account deletion exist (`GET /api/auth/export`, `DELETE /api/auth/account`); no consent flow for the legal bases, no processing documentation. |
 | CCPA / CPRA | **Not compliant yet** | Same gaps; no mechanism to receive and fulfil consumer requests. |
 | HIPAA | **Not assessed** | No HIPAA-specific controls and no business-associate arrangements. Coaching conversations are free text and users can type anything, including health information. |
 | SOC 2, ISO 27001 | **Not certified** | No audit has been done. |
@@ -44,8 +44,7 @@ logs, which are outside this repository. See [Security notes](09_SECURITY.md#log
   window, but the rows and messages remain.
 - A signed-in user can delete **their own goals** (`DELETE /api/goals/:goalId`) and **their own closed sessions**
   (`DELETE /api/sessions/:sesionId`, which also deletes the session's messages and crisis alerts in one transaction; the AI cost rows, which hold tokens, model and cost but no text, are kept without the link to the session).
-- There is **no endpoint to delete an account**, and the foreign keys do not cascade, so removing a user is a manual
-  database operation that has to delete dependent rows first.
+- A signed-in user can **delete their account** (`DELETE /api/auth/account`). The foreign keys do not cascade everywhere, so the endpoint deletes the dependent rows in order inside one transaction; the AI cost rows are kept without the link to the session.
 - Backups and snapshots are taken outside the application (the deployment runbook asks for a Neon snapshot before
   migrations); how long they are kept is up to the operator and the database provider.
 
@@ -66,9 +65,8 @@ agreements of whoever operates the deployment.
 
 ## What is not implemented
 
-- **Right of access / portability.** There is no personal-data export. A user can read their own conversation history
-  through the app (`GET /api/chat/:sessionId`), nothing more.
-- **Erasure.** No account-deletion endpoint (see above); only per-goal and per-closed-session deletion.
+- **Right of access / portability.** `GET /api/auth/export` returns everything the service keeps about the caller as a JSON file. It does not include the password hash or the 2FA secret.
+- **Erasure.** `DELETE /api/auth/account` (password, plus the 2FA code when 2FA is on) erases the account and its data in one transaction. Backups taken outside the application are not touched. Requests from third parties (for example the parent of a minor) are handled by hand and are not an endpoint.
 - **Rectification.** Profile fields can be changed (age, gender, occupation, coaching style, language, theme) and the
   password can be changed, but not the name or email.
 - **Restriction of or objection to processing, opt-out of AI processing.** No mechanism. Coaching cannot work without
