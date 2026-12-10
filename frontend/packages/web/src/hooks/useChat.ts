@@ -10,7 +10,6 @@ import type { AppDispatch, RootState } from '@/store'
 import type { ChatRequest, ChatResponse, Message } from '@/types'
 
 // Phase 4: Message Handling & Validation
-const PENDING_MESSAGES_KEY = 'messages_pending'
 const DRAFT_KEY = 'draft'
 
 // A failed request must stay an error: swallowing it as "no messages" made the reload after a send

@@ -1,9 +1,10 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { useSelector } from 'react-redux'
 import { useQuery, useMutation } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { apiClient } from '@/services/apiClient'
 import type { RootState } from '@/store'
+import type { Goal } from '@/types'
 import GrowCard from '@/components/goals/GrowCard'
 import GoalsList from '@/components/goals/GoalsList'
 import GoalForm from '@/components/goals/GoalForm'
@@ -14,7 +15,7 @@ export default function GoalsPage() {
   const [selectedGoal, setSelectedGoal] = useState<string | null>(null)
   const { user } = useSelector((state: RootState) => state.auth)
 
-  const { data: goals = [], isLoading, refetch } = useQuery({
+  const { data: goals = [], refetch } = useQuery<Goal[]>({
     queryKey: ['goals', user?.id],
     queryFn: async () => {
       if (!user?.id) return []

@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react'
-import { useTranslation } from 'react-i18next'
 import { apiClient } from '@/services/apiClient'
 
 interface MultiDeviceConflictModalProps {
@@ -19,7 +18,6 @@ export default function MultiDeviceConflictModal({
   deviceStatus = 'ACTIVE',
   onResolve,
 }: MultiDeviceConflictModalProps) {
-  const { t } = useTranslation()
   const [isProcessing, setIsProcessing] = useState(false)
   const [countdown, setCountdown] = useState(30)
   const [autoTimeoutTriggered, setAutoTimeoutTriggered] = useState(false)

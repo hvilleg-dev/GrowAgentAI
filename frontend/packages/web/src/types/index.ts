@@ -122,6 +122,12 @@ export interface ChatResponse {
 export interface Goal {
   id: string
   description: string
+  // GROW fields returned by GET /api/goals (see the backend Goal entity)
+  goal?: string
+  reality?: string
+  options?: string[]
+  will?: string
+  followUp?: string // not stored by the backend yet; GoalsPage shows it when present
   status: 'not_started' | 'in_progress' | 'completed'
   dueDate?: string
   metrics?: string[]

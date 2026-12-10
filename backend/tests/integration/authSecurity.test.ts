@@ -28,8 +28,7 @@ describe('Account security', () => {
 
   const login = (email: string, password: string, ip?: string) => {
     const req = request(app).post('/api/auth/login');
-    if (ip) req.set('X-Forwarded-For', ip);
-    return req.send({ email, password });
+    return (ip ? req.set('X-Forwarded-For', ip) : req).send({ email, password });
   };
 
   describe('password storage', () => {
