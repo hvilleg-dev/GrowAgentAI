@@ -33,15 +33,15 @@ describe('Chat with age bands', () => {
   };
 
   it('gives the guidance of the band of the person', async () => {
-    expect(await contextFor(17)).toMatch(/Grupo de edad: persona joven \(16 a 19/);
-    expect(await contextFor(24)).toMatch(/Grupo de edad: joven adulta \(20 a 30/);
-    expect(await contextFor(45)).toMatch(/Grupo de edad: persona adulta \(31/);
+    expect(await contextFor(17)).toMatch(/Grupo de edad \(solo una referencia para tu registro\): persona joven \(16 a 19/);
+    expect(await contextFor(24)).toMatch(/Grupo de edad \(solo una referencia para tu registro\): persona joven adulta \(20 a 30/);
+    expect(await contextFor(45)).toMatch(/Grupo de edad \(solo una referencia para tu registro\): persona adulta \(31/);
   });
 
   it('keeps the age line and says it is a hint about tone', async () => {
     const context = await contextFor(24);
     expect(context).toContain('- Edad: 24');
-    expect(context).toContain('no supongas nada de su vida por su edad');
+    expect(context).toContain('La persona trae sus propios temas y lleva la conversación');
   });
 
   it('gives nothing when the age is under 16 (accounts made before the rule)', async () => {
@@ -50,7 +50,7 @@ describe('Chat with age bands', () => {
 
   it('speaks English to an English-speaking person', async () => {
     const context = await contextFor(24, 'en');
-    expect(context).toContain('- Age group: a young adult (20 to 30)');
+    expect(context).toContain('- Age group (a reference for your register only): a young adult (20 to 30)');
     expect(context).not.toContain('Grupo de edad');
   });
 });

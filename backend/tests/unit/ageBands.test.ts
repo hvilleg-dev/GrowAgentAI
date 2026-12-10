@@ -28,15 +28,22 @@ describe('age bands (tone only)', () => {
     expect(ageGuidance(17, 'en')).toContain('Age group');
   });
 
-  it('is only a hint: it says not to assume anything from the age', () => {
-    expect(ageGuidance(25, 'es')).toContain('no supongas nada');
-    expect(ageGuidance(25, 'en')).toContain('do not assume anything');
+  it('is only a reference: the person leads, the coach does its role and does not steer by age', () => {
+    for (const age of [17, 25, 40]) {
+      expect(ageGuidance(age, 'es')).toContain('solo una referencia');
+      expect(ageGuidance(age, 'es')).toContain('La persona trae sus propios temas y lleva la conversación');
+      expect(ageGuidance(age, 'es')).toContain('no dirijas el tema');
+      expect(ageGuidance(age, 'en')).toContain('reference for your register only');
+      expect(ageGuidance(age, 'en')).toContain('leads the conversation');
+      expect(ageGuidance(age, 'en')).toContain('do not steer the subject');
+    }
   });
 
-  it('keeps the topics of each band apart', () => {
-    expect(ageGuidance(18, 'es')).toMatch(/estudios, vocación/);
-    expect(ageGuidance(25, 'es')).toMatch(/primer empleo/);
-    expect(ageGuidance(40, 'es')).toMatch(/trayectoria/);
-    expect(ageGuidance(18, 'es')).not.toMatch(/deudas/);
+  it('names no topics at all: only the register of the language', () => {
+    for (const age of [17, 25, 40]) {
+      for (const language of ['es', 'en']) {
+        expect(ageGuidance(age, language)).not.toMatch(/estudios|vocaci|empleo|dinero|deuda|pareja|familia|studies|vocation|job|money|debt|relationship|family|career|trayectoria/i);
+      }
+    }
   });
 });
