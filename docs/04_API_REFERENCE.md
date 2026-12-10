@@ -325,7 +325,7 @@ an `ACTIVE` or `PAUSED` session.
 | `PATCH /:sesionId/status` | `{ "status": "ACTIVE" \| "PAUSED" \| "CLOSED" }` | `{ "message": "Session status updated", "sesion": { ... } }`. Other values: `400 { "error": "Invalid status. Must be ACTIVE, PAUSED, or CLOSED" }`. |
 | `POST /:sesionId/pause` | none | `{ "message": "Session paused", "sesion": { ... } }` (sets `pausedAt`) |
 | `POST /:sesionId/resume` | none | `{ "message": "Session resumed", "sesion": { ... } }` (adds the pause time to `pausedDuration`, clears `pausedAt`) |
-| `DELETE /:sesionId` | none | `{ "message": "Sesión deleted successfully" }`. Also removes the session's messages and crisis alerts. `409 { "code": "SESSION_STILL_OPEN", "message": "..." }` while the session is `ACTIVE` or `PAUSED`. |
+| `DELETE /:sesionId` | none | `{ "message": "Sesión deleted successfully" }`. Also removes the session's messages and crisis alerts, all or nothing in one transaction; its cost rows are kept without the link to the session. `409 { "code": "SESSION_STILL_OPEN", "message": "..." }` while the session is `ACTIVE` or `PAUSED`. |
 
 ### Multi-device routes
 

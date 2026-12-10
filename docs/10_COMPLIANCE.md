@@ -43,7 +43,7 @@ logs, which are outside this repository. See [Security notes](09_SECURITY.md#log
 - There is **no retention schedule and no automatic deletion**. Sessions stop accepting messages after their 45-minute
   window, but the rows and messages remain.
 - A signed-in user can delete **their own goals** (`DELETE /api/goals/:goalId`) and **their own closed sessions**
-  (`DELETE /api/sessions/:sesionId`, which also deletes the session's messages and crisis alerts).
+  (`DELETE /api/sessions/:sesionId`, which also deletes the session's messages and crisis alerts in one transaction; the AI cost rows, which hold tokens, model and cost but no text, are kept without the link to the session).
 - There is **no endpoint to delete an account**, and the foreign keys do not cascade, so removing a user is a manual
   database operation that has to delete dependent rows first.
 - Backups and snapshots are taken outside the application (the deployment runbook asks for a Neon snapshot before

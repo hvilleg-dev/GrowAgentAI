@@ -7,6 +7,7 @@ Cada respuesta del coach guarda una fila en `costes_por_proveedor` con los datos
 - Si la API no informa `usage`, los tokens se estiman por longitud de texto y se marcan como estimados en el registro (`llm_usage`).
 - Cada llamada deja una línea de log `llm_usage` (modelo, tokens, coste; nunca texto).
 - Migración `AddCostAccountingColumns1796849448363` (aditiva, con `down`): `costeTotalUSD` admite NULL, `modelo`, `tokensCacheados`.
+- Migración `DetachCostsFromDeletedSessions1796853000000` (con `down`): `sesionId` admite NULL y la clave foránea pasa a `ON DELETE SET NULL`. Al borrar una sesión sus filas de coste se conservan (el presupuesto mensual se suma desde ellas) y solo pierden el vínculo con la sesión; sin esto, una sesión con respuestas del modelo no se podía borrar.
 
 ## Precios
 

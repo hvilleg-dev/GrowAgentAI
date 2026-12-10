@@ -194,7 +194,6 @@ export class SessionController {
 
   async deleteSession(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const sesionRepo = AppDataSource.getRepository(Sesion);
       const sesion = await findOwnedSession(req.params.sesionId, resolveUserId(req));
       const sesionId = sesion.id;
 
@@ -204,20 +203,13 @@ export class SessionController {
         return;
       }
 
-      // Delete associated messages first
-      const mensajeQuery = `
-        DELETE FROM mensajes WHERE "sesionId" = $1
-      `;
-      await AppDataSource.query(mensajeQuery, [sesionId]);
-
-      // Delete associated crisis alerts
-      const alertQuery = `
-        DELETE FROM alertas_crisis WHERE "sesionId" = $1
-      `;
-      await AppDataSource.query(alertQuery, [sesionId]);
-
-      // Delete session
-      await sesionRepo.remove(sesion);
+      // All or nothing: if the session cannot be removed, its messages and alerts must not be gone either.
+      // The cost rows of the session are kept (costes_por_proveedor.sesionId is set to NULL by the database).
+      await AppDataSource.transaction(async manager => {
+        await manager.query('DELETE FROM mensajes WHERE "sesionId" = $1', [sesionId]);
+        await manager.query('DELETE FROM alertas_crisis WHERE "sesionId" = $1', [sesionId]);
+        await manager.remove(sesion);
+      });
 
       res.json({ message: 'Sesión deleted successfully' });
     } catch (error) {
