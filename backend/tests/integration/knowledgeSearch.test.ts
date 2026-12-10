@@ -65,6 +65,20 @@ describe('searchKnowledge', () => {
     expect(await searchKnowledge('q', 'es', { embed: embedAs(unit(900)), minSimilarity: 0.5 })).toEqual([]);
   });
 
+  it('leaves faith-gated fragments out unless they are allowed, and fills the slots with other fragments', async () => {
+    await insert('13_fe_explicita_es.md', unit(0));
+    await insert('09_guias_por_tema_de_vida_es.md', withSimilarity(0, 1, 0.8));
+
+    const closed = await searchKnowledge('q', 'es', { embed: embedAs(unit(0)), minSimilarity: 0 });
+    expect(closed.map(chunk => chunk.archivo)).toEqual(['09_guias_por_tema_de_vida_es.md']);
+    expect((await searchKnowledge('q', 'es', { embed: embedAs(unit(0)), minSimilarity: 0, allowFaith: false })).map(c => c.archivo)).toEqual([
+      '09_guias_por_tema_de_vida_es.md'
+    ]);
+
+    const open = await searchKnowledge('q', 'es', { embed: embedAs(unit(0)), minSimilarity: 0, allowFaith: true });
+    expect(open.map(chunk => chunk.archivo)).toEqual(['13_fe_explicita_es.md', '09_guias_por_tema_de_vida_es.md']);
+  });
+
   it('limits the result to topK', async () => {
     for (let i = 0; i < 6; i += 1) await insert(`f${i}.md`, withSimilarity(0, i + 1, 0.9 - i * 0.05));
 

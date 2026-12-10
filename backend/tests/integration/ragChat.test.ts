@@ -10,11 +10,11 @@ const LONG = `${'Una pregunta abierta que ayuda a la persona a mirar su situaci�
 
 class FakeRetriever implements KnowledgeRetriever {
   config: RagConfig = getRagConfig({});
-  calls: Array<{ query: string; idioma: string }> = [];
+  calls: Array<{ query: string; idioma: string; allowFaith: boolean }> = [];
   chunks: KnowledgeChunk[] = [];
 
-  async search(query: string, idioma: string): Promise<KnowledgeChunk[]> {
-    this.calls.push({ query, idioma });
+  async search(query: string, idioma: string, options?: { allowFaith?: boolean }): Promise<KnowledgeChunk[]> {
+    this.calls.push({ query, idioma, allowFaith: options?.allowFaith === true });
     return this.chunks;
   }
 }
@@ -106,6 +106,31 @@ describe('Chat with the knowledge base', () => {
       { id: '22222222-2222-4222-8222-222222222222', archivo: '09_guias_por_tema_de_vida_es.md', seccion: 'B. Trabajo', similarity: 0.41 }
     ]);
     expect(JSON.stringify(row.ragChunks)).not.toContain('Texto privado');
+  });
+
+  it('does not allow the faith fragments when the person has not spoken about faith', async () => {
+    await send('Quiero cambiar de trabajo pero no sé cómo empezar');
+
+    expect(knowledge.calls[0].allowFaith).toBe(false);
+  });
+
+  it('allows the faith fragments once the person brings faith up, and keeps them for the next turns', async () => {
+    await send('Rezo cada día y quiero decidir bien mi carrera');
+    expect(knowledge.calls[0].allowFaith).toBe(true);
+
+    await send('Sí, no sé qué hacer ahora');
+    expect(knowledge.calls[1].allowFaith).toBe(true);
+  });
+
+  it('shows the directive style as firm about the process and never about the content', async () => {
+    await AppDataSource.query('UPDATE usuarios SET "estiloCoaching" = $1 WHERE id = $2', ['directive', user.id]);
+
+    await send('Quiero cambiar de trabajo');
+
+    const context = provider.calls[0].context as string;
+    expect(context).toContain('firme con el proceso');
+    expect(context).toContain('el contenido y las decisiones son siempre de la persona');
+    expect(context).not.toContain('desafía la complacencia');
   });
 
   it('does not show the trace to the client in the history', async () => {

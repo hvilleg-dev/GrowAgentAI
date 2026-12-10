@@ -4,6 +4,7 @@ import { AppDataSource } from '@/database/db';
 import { createHash } from 'crypto';
 import { getEmbeddingModel } from '@/config/embeddings';
 import { getRagConfig, type RagConfig } from '@/config/rag';
+import { FAITH_GATED_FILE_PATTERN } from '@/config/faithGate';
 import logger from './logger';
 import { LruCache } from './lruCache';
 
@@ -92,6 +93,11 @@ export interface SearchOptions {
   topK?: number;
   /** Fragments below this cosine similarity are dropped. */
   minSimilarity?: number;
+  /**
+   * Whether the faith-gated fragments (see config/faithGate.ts) may be returned. Default: no. The chat opens it only
+   * when the person has brought faith up.
+   */
+  allowFaith?: boolean;
   /** Replaces the embeddings call (tests). */
   embed?: (text: string) => Promise<number[]>;
 }
@@ -115,9 +121,10 @@ export async function searchKnowledge(
               1 - (vector <=> $1::vector) as similarity
        FROM knowledge_chunks
        WHERE idioma = $2
+         AND ($4::boolean OR archivo !~ $5)
        ORDER BY vector <=> $1::vector
        LIMIT $3`,
-      [JSON.stringify(queryEmbedding), idioma, topK]
+      [JSON.stringify(queryEmbedding), idioma, topK, options.allowFaith === true, FAITH_GATED_FILE_PATTERN]
     );
 
     return result
@@ -189,13 +196,14 @@ export function formatKnowledgeContext(chunks: KnowledgeChunk[], idioma: string 
 /** What the chat controller depends on, so tests can give it fixed fragments without the embeddings service. */
 export interface KnowledgeRetriever {
   config: RagConfig;
-  search(query: string, idioma: string): Promise<KnowledgeChunk[]>;
+  search(query: string, idioma: string, options?: { allowFaith?: boolean }): Promise<KnowledgeChunk[]>;
 }
 
 export function createKnowledgeRetriever(env: NodeJS.ProcessEnv = process.env): KnowledgeRetriever {
   const config = getRagConfig(env);
   return {
     config,
-    search: (query, idioma) => searchKnowledge(query, idioma, { topK: config.topK, minSimilarity: config.minSimilarity })
+    search: (query, idioma, options) =>
+      searchKnowledge(query, idioma, { topK: config.topK, minSimilarity: config.minSimilarity, allowFaith: options?.allowFaith === true })
   };
 }
