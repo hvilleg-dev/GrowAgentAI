@@ -34,7 +34,7 @@ export class Mensaje {
 
   /** Corpus fragments the model was shown for this answer: ids, where they came from and their similarity. No text of the person. */
   @Column({ type: 'jsonb', nullable: true })
-  ragChunks?: Array<{ id: string; archivo: string; seccion: string; similarity: number }> | null;
+  ragChunks?: Array<{ id: string; archivo: string; seccion: string; similarity: number; kind?: string }> | null;
 
   @Column({ nullable: true })
   tokensEntrada?: number;

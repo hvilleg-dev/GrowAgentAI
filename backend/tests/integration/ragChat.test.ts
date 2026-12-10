@@ -2,7 +2,7 @@ import request from 'supertest';
 import type { Express } from 'express';
 import { AppDataSource } from '@/database/db';
 import { getRagConfig, type RagConfig } from '@/config/rag';
-import type { KnowledgeChunk, KnowledgeRetriever } from '@/utils/knowledgeSearch';
+import type { KnowledgeChunk, KnowledgeRetriever, RetrievalContext } from '@/utils/knowledgeSearch';
 import { getSupportiveInstruction } from '@/services/crisis/safetyConfig';
 import { buildTestApp, closeTestApp, resetDatabase, registerUser, bearer, FakeProviderRouter, RegisteredUser } from '../helpers/testApp';
 
@@ -10,11 +10,11 @@ const LONG = `${'Una pregunta abierta que ayuda a la persona a mirar su situaci�
 
 class FakeRetriever implements KnowledgeRetriever {
   config: RagConfig = getRagConfig({});
-  calls: Array<{ query: string; idioma: string; allowFaith: boolean }> = [];
+  calls: Array<{ query: string; idioma: string; allowFaith: boolean; phase?: string | null; excludeIds: string[] }> = [];
   chunks: KnowledgeChunk[] = [];
 
-  async search(query: string, idioma: string, options?: { allowFaith?: boolean }): Promise<KnowledgeChunk[]> {
-    this.calls.push({ query, idioma, allowFaith: options?.allowFaith === true });
+  async search(query: string, idioma: string, options?: RetrievalContext): Promise<KnowledgeChunk[]> {
+    this.calls.push({ query, idioma, allowFaith: options?.allowFaith === true, phase: options?.phase, excludeIds: options?.excludeIds ?? [] });
     return this.chunks;
   }
 }
@@ -63,12 +63,12 @@ describe('Chat with the knowledge base', () => {
     expect(res.status).toBe(200);
     const context = ragBlock(provider.calls[0].context);
     expect(context).toContain('APOYO DE LA BASE DE CONOCIMIENTO');
-    expect(context).toContain('1) Una pregunta abierta');
-    expect(context).toContain('2) Segundo fragmento corto.');
+    expect(context).toContain('1) [TEMA] Una pregunta abierta');
+    expect(context).toContain('2) [TEMA] Segundo fragmento corto.');
     expect(context).not.toContain('FINAL-DEL-FRAGMENTO'); // cut at 800, not the whole fragment
     const first = context.split('\n').find(line => line.startsWith('1) ')) as string;
     expect(first.length).toBeGreaterThan(700);
-    expect(first.length).toBeLessThanOrEqual(804);
+    expect(first.length).toBeLessThanOrEqual(812);
     expect(context).not.toContain('01_marco_agente_coach_es.md');
     expect(context).not.toContain('CONCRETAR');
     expect(context).not.toContain('RELEVANT KNOWLEDGE BASE');
@@ -102,8 +102,8 @@ describe('Chat with the knowledge base', () => {
 
     const row = await coachRow();
     expect(row.ragChunks).toEqual([
-      { id: '11111111-1111-4111-8111-111111111111', archivo: '01_marco_agente_coach_es.md', seccion: 'Etapa 6 — CONCRETAR', similarity: 0.623 },
-      { id: '22222222-2222-4222-8222-222222222222', archivo: '09_guias_por_tema_de_vida_es.md', seccion: 'B. Trabajo', similarity: 0.41 }
+      { id: '11111111-1111-4111-8111-111111111111', archivo: '01_marco_agente_coach_es.md', seccion: 'Etapa 6 — CONCRETAR', similarity: 0.623, kind: 'tema' },
+      { id: '22222222-2222-4222-8222-222222222222', archivo: '09_guias_por_tema_de_vida_es.md', seccion: 'B. Trabajo', similarity: 0.41, kind: 'tema' }
     ]);
     expect(JSON.stringify(row.ragChunks)).not.toContain('Texto privado');
   });
@@ -131,6 +131,15 @@ describe('Chat with the knowledge base', () => {
     expect(context).toContain('firme con el proceso');
     expect(context).toContain('el contenido y las decisiones son siempre de la persona');
     expect(context).not.toContain('desafía la complacencia');
+  });
+
+  it('tells the retriever the current step, and does not repeat in the next turns the fragments it just showed', async () => {
+    await send('Quiero cambiar de trabajo');
+    expect(knowledge.calls[0].phase).toBe('FOCUS');
+    expect(knowledge.calls[0].excludeIds).toEqual([]);
+
+    await send('No sé por dónde empezar');
+    expect(knowledge.calls[1].excludeIds.sort()).toEqual(['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222']);
   });
 
   it('does not show the trace to the client in the history', async () => {

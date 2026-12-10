@@ -9,6 +9,7 @@ import { Mensaje, Usuario, Goal, Sesion, AlertaCrisis, CostePorProveedor } from 
 import { NotFoundError } from '@/errors/AppError';
 import { getSystemPrompt } from '@/utils/knowledgeBase';
 import { faithIsOpen } from '@/config/faithGate';
+import { ragKindOf } from '@/config/ragKinds';
 import { buildRagQuery, createKnowledgeRetriever, formatKnowledgeContext, type KnowledgeRetriever } from '@/utils/knowledgeSearch';
 import { resolveUserId, findOwnedSession } from '@/utils/ownership';
 import { MAX_CHAT_MESSAGE_LENGTH } from '@/utils/validators';
@@ -22,6 +23,8 @@ import { reportCrisisToSentry, toAlertRiskLevel, toLegacyCrisisLevel } from '@/s
 
 /** How many of the most recent stored messages are sent to the model as conversation context. */
 const HISTORY_MESSAGE_LIMIT = 20;
+/** A corpus fragment shown in one of the coach's last turns is not shown again. */
+const RAG_NO_REPEAT_TURNS = 6;
 
 export class ChatController {
   constructor(
@@ -181,20 +184,26 @@ Estado: ${goal.status}
       // person is in distress: the corpus holds probing questions that do not belong in a supportive turn.
       // Faith fragments are only available when the person has spoken about faith (config/faithGate.ts).
       const allowFaith = faithIsOpen([...priorMessages.filter(m => m.rol === 'usuario').map(m => m.contenido), message]);
+      // Fragments the coach was shown in its last turns are not repeated.
+      const recentlyShownChunkIds = priorMessages
+        .filter(m => m.rol === 'coach')
+        .slice(-RAG_NO_REPEAT_TURNS)
+        .flatMap(m => (m.ragChunks ?? []).map(chunk => chunk.id));
       let knowledgeContext = '';
-      let ragTrace: Array<{ id: string; archivo: string; seccion: string; similarity: number }> = [];
+      let ragTrace: Array<{ id: string; archivo: string; seccion: string; similarity: number; kind: string }> = [];
       if (this.knowledge.config.enabled && !needsSupportiveTone) {
         const relevantChunks = await this.knowledge.search(
           buildRagQuery({ message, phase: currentPhase, goal: goalTitle, idioma: usuario.idioma }),
           usuario.idioma || 'es',
-          { allowFaith }
+          { allowFaith, phase: currentPhase, excludeIds: recentlyShownChunkIds }
         );
         knowledgeContext = formatKnowledgeContext(relevantChunks, usuario.idioma, this.knowledge.config.chunkMaxChars);
         ragTrace = relevantChunks.map(chunk => ({
           id: chunk.id,
           archivo: chunk.archivo,
           seccion: chunk.seccion,
-          similarity: Math.round(chunk.similarity * 1000) / 1000
+          similarity: Math.round(chunk.similarity * 1000) / 1000,
+          kind: chunk.kind ?? ragKindOf(chunk.archivo)
         }));
         logger.info('rag_retrieval', { sessionId, count: ragTrace.length, topSimilarity: ragTrace[0]?.similarity ?? null });
       } else {
