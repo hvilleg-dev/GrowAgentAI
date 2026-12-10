@@ -13,8 +13,9 @@ export class CostePorProveedor {
   @PrimaryColumn('uuid')
   id: string;
 
-  @Column('uuid')
-  sesionId: string;
+  /** Null once the session has been deleted: the cost stays in the books, only its link to the session goes. */
+  @Column({ type: 'uuid', nullable: true })
+  sesionId: string | null;
 
   @Column({ type: 'enum', enum: ['claude', 'openai'] })
   proveedor: 'claude' | 'openai';
@@ -40,7 +41,7 @@ export class CostePorProveedor {
   @CreateDateColumn()
   criadoEn: Date;
 
-  @ManyToOne(() => Sesion, sesion => sesion.costes)
+  @ManyToOne(() => Sesion, sesion => sesion.costes, { onDelete: 'SET NULL', nullable: true })
   @JoinColumn({ name: 'sesionId' })
   sesion: Sesion;
 }

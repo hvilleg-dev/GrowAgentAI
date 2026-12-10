@@ -176,11 +176,13 @@ One embedding per message.
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
 | `id` | `uuid` | NO | | PK |
-| `sesionId` | `uuid` | NO | | FK -> `sesiones.id` |
+| `sesionId` | `uuid` | YES | | FK -> `sesiones.id`, `ON DELETE SET NULL`: when a session is deleted its cost rows stay (the monthly budget is summed from them) and only lose the link |
 | `proveedor` | `costes_por_proveedor_proveedor_enum` | NO | | |
-| `costeTotalUSD` | `numeric(12,6)` | NO | | |
+| `costeTotalUSD` | `numeric(12,6)` | YES | | NULL when the model has no listed price |
+| `modelo` | `varchar(100)` | YES | | Model that served the answer |
 | `tokensEntrada` | `integer` | NO | | |
 | `tokensSalida` | `integer` | NO | | |
+| `tokensCacheados` | `integer` | NO | `0` | Part of `tokensEntrada` served from the provider's prompt cache |
 | `criadoEn` | `timestamp` | NO | `now()` | |
 
 #### `goals` (entity `Goal`)

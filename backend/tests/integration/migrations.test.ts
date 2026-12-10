@@ -4,6 +4,7 @@ import { AddConsumedTwoFactorTokens1796840534163 } from '@/database/migrations/1
 import { AddCrisisSafetyColumns1796841064880 } from '@/database/migrations/1796841064880-AddCrisisSafetyColumns';
 import { AddKnowledgeChunkContentHash1796842809967 } from '@/database/migrations/1796842809967-AddKnowledgeChunkContentHash';
 import { AddCostAccountingColumns1796849448363 } from '@/database/migrations/1796849448363-AddCostAccountingColumns';
+import { DetachCostsFromDeletedSessions1796853000000 } from '@/database/migrations/1796853000000-DetachCostsFromDeletedSessions';
 import { getTestDatabaseUrl } from '../setup/testDatabase';
 
 const ENTITY_TABLES = [
@@ -55,7 +56,7 @@ const appliedMigrations = async (): Promise<string[]> =>
   (await AppDataSource.query('SELECT name FROM migraciones_typeorm ORDER BY id')).map((row: { name: string }) => row.name);
 
 /** Migrations whose timestamp is later than the Progress Engine ones: they are applied after them. */
-const AFTER_PROGRESS = ['AddCostAccountingColumns1796849448363'];
+const AFTER_PROGRESS = ['AddCostAccountingColumns1796849448363', 'DetachCostsFromDeletedSessions1796853000000'];
 /** How many migrations have to be reverted to take the schema back to the state before the Progress Engine. */
 const REVERT_TO_BEFORE_PROGRESS = PROGRESS_MIGRATIONS.length + AFTER_PROGRESS.length;
 
@@ -210,6 +211,56 @@ describe('Database migrations', () => {
         expect(await costColumns()).toHaveLength(3);
       } finally {
         await AppDataSource.query('DELETE FROM costes_por_proveedor WHERE "sesionId" = $1', [ids.sessionId ?? null]);
+        await AppDataSource.query('DELETE FROM sesiones WHERE id = $1', [ids.sessionId ?? null]);
+        await AppDataSource.query('DELETE FROM usuarios WHERE id = $1', [ids.userId ?? null]);
+        await runner.release();
+      }
+    });
+  });
+
+  describe('DetachCostsFromDeletedSessions (cost rows survive the deletion of their session)', () => {
+    const costLink = async () =>
+      (
+        await AppDataSource.query(
+          `SELECT a.attnotnull AS "notNull", c.confdeltype AS "onDelete"
+           FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey)
+           WHERE c.contype = 'f' AND c.conrelid = 'costes_por_proveedor'::regclass AND c.confrelid = 'sesiones'::regclass`
+        )
+      )[0];
+
+    it('lets sesionId be empty and sets the foreign key to ON DELETE SET NULL', async () => {
+      expect(await costLink()).toEqual({ notNull: false, onDelete: 'n' });
+    });
+
+    it('has a working down (it restores NOT NULL and drops the orphan cost rows), and up restores the exact schema the entities describe', async () => {
+      const runner = AppDataSource.createQueryRunner();
+      const ids: { userId?: string; sessionId?: string } = {};
+      try {
+        [{ id: ids.userId }] = await AppDataSource.query(
+          `INSERT INTO usuarios (id, nombre, email, "passwordHash") VALUES (gen_random_uuid(), 'Detach', 'detach-mig@test.local', 'x') RETURNING id`
+        );
+        [{ id: ids.sessionId }] = await AppDataSource.query(
+          `INSERT INTO sesiones (id, "usuarioId") VALUES (gen_random_uuid(), $1) RETURNING id`,
+          [ids.userId]
+        );
+        const insertCost = (sesionId: string | null) =>
+          AppDataSource.query(
+            `INSERT INTO costes_por_proveedor (id, "sesionId", proveedor, "costeTotalUSD", "tokensEntrada", "tokensSalida")
+             VALUES (gen_random_uuid(), $1, 'openai', 0.1, 10, 5)`,
+            [sesionId]
+          );
+        await insertCost(ids.sessionId as string);
+        await insertCost(null); // the cost of a session that was deleted
+
+        await new DetachCostsFromDeletedSessions1796853000000().down(runner);
+        expect(await costLink()).toEqual({ notNull: true, onDelete: 'a' });
+        expect((await AppDataSource.query('SELECT COUNT(*)::int AS n FROM costes_por_proveedor'))[0].n).toBe(1);
+
+        await new DetachCostsFromDeletedSessions1796853000000().up(runner);
+        expect(await costLink()).toEqual({ notNull: false, onDelete: 'n' });
+        expect((await AppDataSource.driver.createSchemaBuilder().log()).upQueries).toHaveLength(0);
+      } finally {
+        await AppDataSource.query('DELETE FROM costes_por_proveedor WHERE "sesionId" = $1 OR "sesionId" IS NULL', [ids.sessionId ?? null]);
         await AppDataSource.query('DELETE FROM sesiones WHERE id = $1', [ids.sessionId ?? null]);
         await AppDataSource.query('DELETE FROM usuarios WHERE id = $1', [ids.userId ?? null]);
         await runner.release();
