@@ -9,7 +9,8 @@ import { useGoals } from '@/hooks/useGoals'
 import { useSessionTimer } from '@/hooks/useSessionTimer'
 import { setCurrentSession, setLastActivity } from '@/store/slices/sessionsSlice'
 import { useNotification } from '@/hooks/useNotification'
-import CrisisIndicator from '@/components/CrisisIndicator'
+import SafetySupport from '@/components/chat/SafetySupport'
+import { isBlockingCrisis } from '@/utils/safetyState'
 import MessageBubble from '@/components/MessageBubble'
 import ConfirmModal from '@/components/ConfirmModal'
 import ChatSendError from '@/components/chat/ChatSendError'
@@ -261,7 +262,7 @@ export default function ChatPage() {
 
   /* ── HOOKS DE CHAT Y TEMPORIZADOR ───────────────────────────────────────── */
 
-  const { messages, crisisLevel, isLoading: isChatLoading, sendMessage, error, saveDraft, getDraftForSession } = useChat(sessionId)
+  const { messages, crisisLevel, safety, isLoading: isChatLoading, sendMessage, error, saveDraft, getDraftForSession } = useChat(sessionId)
 
   // Stable refs so draft effects don't re-run when function identity changes
   const getDraftRef = useRef(getDraftForSession)
@@ -620,7 +621,6 @@ export default function ChatPage() {
                   {t('chat.endSession', 'Terminar sesión')}
                 </button>
               )}
-              {crisisLevel && <CrisisIndicator level={crisisLevel} />}
             </div>
           </div>
 
@@ -681,6 +681,9 @@ export default function ChatPage() {
           )}
         </div>
 
+        {/* Ayuda por seguridad emocional: visible mientras la sesión esté abierta en pantalla */}
+        {sessionId && isBlockingCrisis(crisisLevel) && <SafetySupport key={sessionId} level={crisisLevel} resources={safety?.resources} />}
+
         {/* Mensajes */}
         <div
           ref={messagesContainerRef}
@@ -700,7 +703,7 @@ export default function ChatPage() {
               <p>{t('chat.startConversation')}</p>
             </div>
           ) : (
-            messages.map((message) => <MessageBubble key={message.id} message={message} crisisLevel={message.crisisLevel} />)
+            messages.map((message) => <MessageBubble key={message.id} message={message} />)
           )}
           {isChatLoading && messages.length > 0 && (
             <p className="text-xs text-gray-500 dark:text-gray-400" aria-live="polite">
@@ -754,6 +757,7 @@ export default function ChatPage() {
               <MessageLengthCounter length={inputText.length} />
             </>
           )}
+          <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">{t('chat.aiNotice')}</p>
         </div>
       </div>
 

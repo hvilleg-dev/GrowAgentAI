@@ -35,7 +35,7 @@ const primary: ProviderConfig = {
   reasoningEffort: 'none', maxCompletionTokens: 2048
 };
 const fallback: ProviderConfig = {
-  provider: 'openai', id: 'openai-fallback', apiKey: 'test-key', model: 'gpt-5.6-luna',
+  provider: 'openai', id: 'openai-fallback', apiKey: 'test-key', model: 'gpt-6.1-terra',
   reasoningEffort: 'none', maxCompletionTokens: 2048
 };
 
@@ -65,8 +65,8 @@ describe('ProviderRouter + OpenAIProvider (hotfix gpt-6-luna)', () => {
     const res = await router.route('Hola', 'Eres un coach.');
 
     expect(mockCreate).toHaveBeenCalledTimes(2);
-    expect(mockCreate.mock.calls[1][0].model).toBe('gpt-5.6-luna');
-    expect(res).toMatchObject({ provider: 'openai-fallback', model: 'gpt-5.6-luna', content: 'Respuesta de respaldo' });
+    expect(mockCreate.mock.calls[1][0].model).toBe('gpt-6.1-terra');
+    expect(res).toMatchObject({ provider: 'openai-fallback', model: 'gpt-6.1-terra', content: 'Respuesta de respaldo' });
   });
 
   it('throws the provider error when every provider fails', async () => {

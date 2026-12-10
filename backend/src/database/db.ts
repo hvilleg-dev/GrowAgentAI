@@ -8,7 +8,14 @@ import {
   AlertaCrisis,
   CostePorProveedor,
   ConfiguracionSistema,
-  Goal
+  Goal,
+  Commitment,
+  CommitmentEvent,
+  GoalMilestone,
+  CheckIn,
+  SessionInsight,
+  ProgressSnapshot,
+  AnalyticsEvent
 } from './entities';
 
 const isDev = process.env.NODE_ENV === 'development';
@@ -28,7 +35,14 @@ export const AppDataSource = new DataSource({
     AlertaCrisis,
     CostePorProveedor,
     ConfiguracionSistema,
-    Goal
+    Goal,
+    Commitment,
+    CommitmentEvent,
+    GoalMilestone,
+    CheckIn,
+    SessionInsight,
+    ProgressSnapshot,
+    AnalyticsEvent
   ],
   migrations: [migrationsGlob],
   migrationsTableName: 'migraciones_typeorm',

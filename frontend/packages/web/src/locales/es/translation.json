@@ -64,7 +64,8 @@
     "endSessionTitle": "Terminar sesión",
     "endSessionMessage": "La sesión pasará a solo lectura y podrás iniciar una nueva. ¿Deseas terminarla?",
     "deleteSessionMessage": "¿Seguro que desea eliminar? Perderá seguimiento a su avance y control de su proceso.",
-    "coachTyping": "El coach está escribiendo…"
+    "coachTyping": "El coach está escribiendo…",
+    "aiNotice": "Hablas con una inteligencia artificial, no con una persona ni con un profesional de la salud. No sustituye ayuda médica, psicológica ni legal."
   },
   "profile": {
     "completeYourProfile": "Completa Tu Perfil",
@@ -85,6 +86,7 @@
     "completeProfile": "Todos los campos son obligatorios. Completa tu perfil para obtener la mejor experiencia de coaching.",
     "enterAge": "Ingresa tu edad",
     "currentPassword": "Contraseña actual",
+    "currentPasswordWrong": "La contraseña actual no es correcta.",
     "newPassword": "Nueva contraseña",
     "confirmPassword": "Confirmar nueva contraseña",
     "coachingProfile": "Perfil de Coaching",
@@ -120,30 +122,53 @@
     "scanWith": "Escanea con Google Authenticator, Authy, o Microsoft Authenticator",
     "verifyEnable2FA": "Verificar y Habilitar 2FA",
     "disable2FA": "Deshabilitar 2FA",
+    "disable2FATitle": "Deshabilitar la autenticación de dos factores",
+    "disable2FAIntro": "Por tu seguridad, confirma que eres tú: introduce tu contraseña actual y el código de 6 dígitos de tu aplicación autenticadora.",
+    "twoFactorCode": "Código de autenticación de 6 dígitos",
+    "disable2FAConfirm": "Confirmar y deshabilitar 2FA",
+    "disable2FADisabling": "Deshabilitando...",
+    "disable2FAWrongPassword": "La contraseña no es correcta.",
+    "disable2FAWrongCode": "El código es incorrecto o ha caducado. Revisa tu aplicación autenticadora e inténtalo de nuevo.",
+    "disable2FATooManyAttempts": "Demasiados intentos. Espera unos minutos e inténtalo de nuevo.",
+    "disable2FAFailed": "No se pudo deshabilitar la autenticación de dos factores. Inténtalo de nuevo.",
     "close": "Cerrar",
     "updatePassword": "Actualizar Contraseña",
-    "privacyPolicyTitle": "Política de Privacidad",
-    "section1Title": "1. Introducción",
-    "section1Text": "GrowAgentAI (\"nosotros\", \"nos\", \"nuestro\", o \"Empresa\") opera la plataforma. Esta página te informa sobre nuestras políticas regarding la recopilación, uso y divulgación de datos personales cuando utilizas nuestro Servicio.",
-    "section2Title": "2. Recopilación y Uso de Información",
-    "section2Intro": "Recopilamos varios tipos diferentes de información para diversos propósitos para proporcionar y mejorar nuestro Servicio para ti:",
-    "personalData": "Datos Personales: Nombre, correo electrónico, contraseña",
-    "usageData": "Datos de Uso: Interacciones con la plataforma, historial de chat, metas",
-    "deviceData": "Datos del Dispositivo: Tipo de navegador, dirección IP, páginas visitadas",
-    "section3Title": "3. Uso de Datos",
-    "section3Intro": "GrowAgentAI utiliza los datos recopilados para diversos propósitos:",
-    "usePoint1": "Para proporcionar y mantener nuestro Servicio",
-    "usePoint2": "Para notificarte sobre cambios en nuestro Servicio",
-    "usePoint3": "Para permitirte participar en características interactivas",
-    "usePoint4": "Para proporcionar soporte al cliente",
-    "usePoint5": "Para recopilar análisis o información valiosa",
-    "section4Title": "4. Seguridad de Datos",
-    "section4Text": "La seguridad de tus datos es importante para nosotros pero recuerda que ningún método de transmisión por Internet o método de almacenamiento electrónico es 100% seguro. Aunque nos esforzamos por usar medios comercialmente aceptables para proteger tus Datos Personales, no podemos garantizar su seguridad absoluta.",
-    "section5Title": "5. Cambios en Esta Política de Privacidad",
-    "section5Text": "Podemos actualizar nuestra Política de Privacidad de vez en cuando. Te notificaremos sobre cualquier cambio publicando la nueva Política de Privacidad en esta página y actualizando la fecha de \"Última actualización\" en la parte inferior de esta Política de Privacidad.",
-    "section6Title": "6. Contáctenos",
-    "section6Text": "Si tienes alguna pregunta sobre esta Política de Privacidad, contáctanos en privacy@growagentai.com",
-    "lastUpdated": "Última actualización: 7 de noviembre de 2026"
+    "privacyPolicyTitle": "Privacidad y tus datos",
+    "section1Title": "1. Qué es este servicio",
+    "section1Text": "GrowAgentAI es un coach de inteligencia artificial. No es una persona ni un profesional de la salud, y no ofrece diagnóstico ni tratamiento. Es un servicio en fase de prueba: este texto resume cómo se tratan tus datos y puede cambiar.",
+    "section2Title": "2. Qué guardamos",
+    "section2Intro": "Para que el servicio funcione guardamos, en tu cuenta:",
+    "personalData": "Tu nombre, tu correo y tu contraseña (esta última cifrada con un método de un solo sentido).",
+    "usageData": "El texto completo de tus conversaciones, tus metas y compromisos, y los datos de perfil que decidas dar (edad, género, ocupación, país).",
+    "deviceData": "Datos técnicos mínimos para que funcione (por ejemplo, la sesión de tu navegador). Si el servicio detecta un riesgo grave en una conversación, guarda un registro de esa alerta vinculado a tu cuenta.",
+    "section3Title": "3. Con quién se procesa",
+    "section3Intro": "Lo que escribes se envía a proveedores externos para generar las respuestas. Estos proveedores están en Estados Unidos:",
+    "usePoint1": "Un proveedor de inteligencia artificial (hoy OpenAI) recibe tus mensajes y los datos de perfil para responderte.",
+    "usePoint2": "La base de datos está alojada en Estados Unidos (Neon) y el servidor en una región de Oracle Cloud en Ashburn, Estados Unidos.",
+    "usePoint3": "Es posible que se use también otro proveedor de inteligencia artificial (Anthropic).",
+    "usePoint4": "No vendemos tus datos ni los usamos para publicidad.",
+    "usePoint5": "Según los términos vigentes de los proveedores, no usan los datos enviados por su API para entrenar sus modelos; tampoco los usamos nosotros para entrenar modelos.",
+    "section4Title": "4. Quién puede ver tus conversaciones",
+    "section4Text": "Según las reglas del servicio, nadie de tu entorno (familia, pareja, amistades) ve tus conversaciones sin tu consentimiento. Las conversaciones se guardan en tu cuenta. Quien administra el sistema solo accede a los datos por mantenimiento, errores o seguridad; no los revisa de forma rutinaria y no hay revisión humana de las alertas. Si una conversación indica un riesgo grave para tu vida, el coach te mostrará líneas de ayuda y te animará a hablar con alguien de confianza; no puede contactar a nadie por ti.",
+    "section5Title": "5. Tus derechos",
+    "section5Text": "Puedes descargar todos tus datos y eliminar tu cuenta desde esta pantalla (Privacidad y Seguridad). Eliminar la cuenta borra tus conversaciones, metas y alertas, y no se puede deshacer. Las copias de seguridad del servicio pueden conservar tus datos durante un tiempo limitado.",
+    "section6Title": "6. Edad mínima",
+    "section6Text": "El servicio es para personas de 16 años o más. Si tienes 16 o 17 años, debes contar con la autorización de tu madre, padre o tutor.",
+    "lastUpdated": "Última actualización: 10 de diciembre de 2026 (borrador en revisión)",
+    "exportData": "Descargar mis datos",
+    "exportDataHelp": "Un archivo con todo lo que el servicio guarda sobre ti",
+    "exportingData": "Preparando tu archivo…",
+    "exportFailed": "No se pudo descargar tus datos. Inténtalo de nuevo.",
+    "exportTooSoon": "Ya descargaste tus datos hace un momento. Espera un minuto e inténtalo de nuevo.",
+    "deleteAccount": "Eliminar mi cuenta",
+    "deleteAccountHelp": "Borra tu cuenta y todos tus datos. No se puede deshacer",
+    "deleteAccountTitle": "Eliminar mi cuenta",
+    "deleteAccountWarning": "Se borrarán para siempre tu cuenta, tus conversaciones, metas, compromisos y alertas. Antes puedes descargar tus datos.",
+    "deleteAccountUnderstood": "Entiendo que no se puede deshacer.",
+    "deleteAccountConfirm": "Eliminar mi cuenta para siempre",
+    "deleteAccountDeleting": "Eliminando…",
+    "deleteAccountFailed": "No se pudo eliminar la cuenta. Inténtalo de nuevo.",
+    "deleteAccountTooManyAttempts": "Demasiados intentos. Espera unos minutos e inténtalo de nuevo."
   },
   "goals": {
     "title": "Metas y Crecimiento",
@@ -205,12 +230,6 @@
     "goals": "Metas",
     "instructionsLabel": "📖 Instrucciones",
     "instructions": "Instrucciones"
-  },
-  "crisis": {
-    "lowRisk": "Riesgo Bajo",
-    "mediumRisk": "Riesgo Medio",
-    "highRisk": "Riesgo Alto",
-    "criticalRisk": "Riesgo Crítico"
   },
   "instructions": {
     "title": "Instrucciones",
@@ -279,5 +298,45 @@
     "REVIEW": {
       "label": "Revisar"
     }
+  },
+  "safety": {
+    "imminent": {
+      "title": "Tu seguridad es lo más importante ahora",
+      "body": "Si estás en peligro inmediato, llama ahora a emergencias o pide a alguien cercano que esté contigo.",
+      "more": "Más información",
+      "less": "Ocultar detalles"
+    },
+    "risk": {
+      "title": "No tienes que pasar por esto sin apoyo",
+      "body": "Hay personas preparadas para escucharte ahora mismo. Puedes contactarlas gratis y de forma confidencial."
+    },
+    "emergencyHeading": "Emergencias",
+    "linesHeading": "Líneas de ayuda",
+    "hours": "Disponible: {{hours}}",
+    "textTo": "Por mensaje de texto: escribe «{{keyword}}» al {{number}}",
+    "chat": "Chat en línea",
+    "directoryLead": "Más líneas de ayuda en todo el mundo:",
+    "contactEmergency": "Llama al número de emergencias de tu país."
+  },
+  "country": {
+    "label": "País",
+    "optional": "(opcional)",
+    "help": "Solo se usa para mostrarte las líneas de ayuda de tu país si alguna vez las necesitas.",
+    "other": "Otro / prefiero no indicarlo",
+    "names": {
+      "PE": "Perú",
+      "MX": "México",
+      "CL": "Chile",
+      "ES": "España",
+      "US": "Estados Unidos"
+    }
+  },
+  "age": {
+    "label": "Edad",
+    "placeholder": "Ingresa tu edad",
+    "invalid": "Ingresa una edad válida.",
+    "belowMinimum": "GrowAgentAI es para personas de 16 años o más, así que no podemos crear tu cuenta.",
+    "parentalConsent": "Mis padres o tutores saben que usaré GrowAgentAI y lo autorizan.",
+    "parentalConsentRequired": "Con 16 o 17 años necesitamos que confirmes que tus padres o tutores lo autorizan. Marca la casilla para continuar."
   }
 }

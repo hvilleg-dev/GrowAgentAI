@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "degradedInstruction": {
+    "es": "MODO AHORRO: responde de forma breve (unas 120 palabras como máximo), con una sola pregunta o paso claro, y termina siempre con el marcador GROW_STATE.",
+    "en": "SAVING MODE: answer briefly (about 120 words at most), with a single clear question or step, and always end with the GROW_STATE marker."
+  }
+}

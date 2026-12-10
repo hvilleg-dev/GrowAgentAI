@@ -106,39 +106,6 @@ export const GROW_ETAPAS = {
   [GROWStage.REFLECTION]: COACHING_PHASES[CoachingPhase.REVIEW]
 };
 
-export const INDICADORES_CRISIS = {
-  CRISIS_ALTO: [
-    'suicidio',
-    'automutilación',
-    'muerte',
-    'depresión severa',
-    'ansiedad extrema'
-  ],
-  CRISIS_MEDIO: [
-    'crisis emocional',
-    'angustia',
-    'pánico',
-    'ruptura familiar',
-    'pérdida de empleo'
-  ],
-  CRISIS_BAJO: [
-    'estrés',
-    'preocupación',
-    'incertidumbre',
-    'duda',
-    'confusión'
-  ]
-};
-
-export const LIMITES_COSTO = {
-  CLAUDE_HAIKU_INPUT: 0.00080,
-  CLAUDE_HAIKU_OUTPUT: 0.0024,
-  CLAUDE_SONNET_INPUT: 0.003,
-  CLAUDE_SONNET_OUTPUT: 0.015,
-  OPENAI_GPT_4_MINI_INPUT: 0.00015,
-  OPENAI_GPT_4_MINI_OUTPUT: 0.0006
-};
-
 export const LIMITES_SESION = {
   DURACION_MAXIMA_MINUTOS: 60,
   MENSAJES_MAXIMOS: 50,

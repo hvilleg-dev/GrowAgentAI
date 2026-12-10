@@ -15,8 +15,10 @@ if (process.env.SENTRY_DSN) {
 import { initializeDatabase } from '@/database/db';
 import { ProviderRouter } from '@/services/ProviderRouter';
 import { CrisisDetector } from '@/services/CrisisDetector';
-import { buildProviderConfigs } from '@/config/providers';
+import { createCrisisDetector } from '@/services/crisis/factory';
+import { buildClassifierConfig, buildProviderConfigs } from '@/config/providers';
 import { createApp } from '@/createApp';
+import { BudgetService } from '@/services/cost/BudgetService';
 import { assertAuthConfig } from '@/middleware/auth.middleware';
 import logger from '@/utils/logger';
 
@@ -35,8 +37,12 @@ async function start() {
       await initializeDatabase();
 
       // (The former `crisis: {enableRegex, enableAI, ...}` router option was never read.)
-      providerRouter = new ProviderRouter({ providers: buildProviderConfigs() });
-      crisisDetector = new CrisisDetector();
+      providerRouter = new ProviderRouter({
+        providers: buildProviderConfigs(),
+        classifier: buildClassifierConfig() ?? undefined
+      });
+      // Also validates the safety files (help resources, predefined replies, classifier prompt).
+      crisisDetector = createCrisisDetector(providerRouter);
 
       logger.info('✅ Services initialized');
     } catch (error) {
@@ -44,7 +50,10 @@ async function start() {
       throw error;
     }
 
-    const app = createApp({ providerRouter, crisisDetector, port: PORT });
+    // Monthly AI budget: fed with the usage of every call, including the safety classifier's.
+    const budget = new BudgetService();
+    providerRouter.onUsage(event => budget.record(event));
+    const app = createApp({ providerRouter, crisisDetector, port: PORT, budget });
 
     // Run HTTP only - Caddy reverse proxy handles HTTPS
     const server = app.listen(PORT, 'localhost', () => {

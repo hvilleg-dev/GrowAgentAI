@@ -7,6 +7,14 @@ import { setTheme, setLanguage } from '@/store/slices/uiSlice'
 import type { Theme, Language } from '@/types'
 import { apiClient } from '@/services/apiClient'
 import PasswordInput from '@/components/PasswordInput'
+import CountrySelect from '@/components/CountrySelect'
+import { isSafetyCountry } from '@/config/safetyCountries'
+import { setUser, logout } from '@/store/slices/authSlice'
+import DisableTwoFactorForm, { type DisableTwoFactorCredentials } from '@/components/DisableTwoFactorForm'
+import { disableTwoFactorErrorKey } from '@/utils/twoFactorErrors'
+import DeleteAccountForm, { type DeleteAccountCredentials } from '@/components/DeleteAccountForm'
+import { accountActionErrorKey } from '@/utils/accountErrors'
+import { ageProblem, ageErrorKeyFromCode, needsParentalConsent, parseAge, MIN_AGE, MAX_AGE } from '@/config/ageGate'
 
 export default function SettingsPage() {
   const { t, i18n } = useTranslation()
@@ -25,6 +33,11 @@ export default function SettingsPage() {
   const [passwordError, setPasswordError] = useState<string | null>(null)
   const [passwordSuccess, setPasswordSuccess] = useState(false)
   const [showPrivacyPolicy, setShowPrivacyPolicy] = useState(false)
+  const [isExporting, setIsExporting] = useState(false)
+  const [exportError, setExportError] = useState<string | null>(null)
+  const [showDeleteAccount, setShowDeleteAccount] = useState(false)
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false)
+  const [deleteAccountError, setDeleteAccountError] = useState<string | null>(null)
   const [show2FAModal, setShow2FAModal] = useState(false)
   const [twoFactorEnabled, setTwoFactorEnabled] = useState(false)
   const [qrCode, setQrCode] = useState<string | null>(null)
@@ -32,14 +45,23 @@ export default function SettingsPage() {
   const [setup2FACode, setSetup2FACode] = useState('')
   const [setup2FAError, setSetup2FAError] = useState<string | null>(null)
   const [isEnabling2FA, setIsEnabling2FA] = useState(false)
+  const [showDisable2FAForm, setShowDisable2FAForm] = useState(false)
+  const [isDisabling2FA, setIsDisabling2FA] = useState(false)
+  const [disable2FAError, setDisable2FAError] = useState<string | null>(null)
 
   // Coaching Profile Fields
   const [edad, setEdad] = useState<number | string>(user?.edad || '')
   const [genero, setGenero] = useState(user?.genero || '')
   const [ocupacion, setOcupacion] = useState(user?.ocupacion || '')
   const [estiloCoaching, setEstiloCoaching] = useState(user?.estiloCoaching || 'supportive')
+  // Optional: only used to show the right help lines when someone needs them.
+  const [pais, setPais] = useState(user?.pais || '')
   const [profileSuccess, setProfileSuccess] = useState(false)
   const [profileError, setProfileError] = useState<string | null>(null)
+  const [parentalConsent, setParentalConsent] = useState(false)
+  // The authorization is asked only when the age changes to 16 or 17: the stored one was already accepted.
+  const parsedEdad = parseAge(edad)
+  const askParentalConsent = needsParentalConsent(parsedEdad) && parsedEdad !== (user?.edad ?? null)
 
   // Load 2FA status from profile on mount
   useEffect(() => {
@@ -48,6 +70,7 @@ export default function SettingsPage() {
       try {
         const response = await apiClient.get(`/api/auth/profile/${user.id}`)
         setTwoFactorEnabled(response.data.twoFactorEnabled || false)
+        setPais(isSafetyCountry(response.data.pais) ? response.data.pais : '')
       } catch (error) {
         console.error('Failed to load profile:', error)
       }
@@ -104,7 +127,10 @@ export default function SettingsPage() {
       setTimeout(() => setPasswordSuccess(false), 3000)
     },
     onError: (error: any) => {
-      setPasswordError(error.message || 'Error changing password')
+      // 401 here means the current password was wrong (the session is fine): say so instead of the raw HTTP error.
+      setPasswordError(
+        error?.response?.status === 401 ? t('profile.currentPasswordWrong') : error.message || 'Error changing password'
+      )
     }
   })
 
@@ -112,21 +138,28 @@ export default function SettingsPage() {
     mutationFn: async () => {
       if (!user?.id) throw new Error('No user ID')
       if (!edad || !genero || !estiloCoaching) throw new Error('Age, gender, and coaching style are required')
+      const problem = parsedEdad === user.edad ? null : ageProblem(edad, parentalConsent)
+      if (problem) throw Object.assign(new Error(t(problem)), { ageProblem: true })
       await apiClient.put('/api/auth/profile', {
         userId: user.id,
         edad: parseInt(String(edad)),
+        ...(askParentalConsent && parentalConsent ? { parentalConsent: true } : {}),
         genero,
         ocupacion: ocupacion || undefined,
-        estiloCoaching
+        estiloCoaching,
+        // '' (other / not listed) clears the stored country.
+        pais: pais || null
       })
     },
     onSuccess: () => {
+      if (user) dispatch(setUser({ ...user, pais: pais || null }))
       setProfileSuccess(true)
       setProfileError(null)
       setTimeout(() => setProfileSuccess(false), 3000)
     },
     onError: (error: any) => {
-      setProfileError(error.message || 'Error updating profile')
+      const key = ageErrorKeyFromCode(error?.response?.data?.code)
+      setProfileError(key ? t(key) : error.message || 'Error updating profile')
     }
   })
 
@@ -193,18 +226,67 @@ export default function SettingsPage() {
     }
   }
 
-  const handleDisable2FA = async () => {
+  // Disabling 2FA asks for the current password and a current authenticator code.
+  const handleDisable2FA = async ({ currentPassword, code }: DisableTwoFactorCredentials) => {
     if (!user?.id) return
-    if (!window.confirm('Are you sure? This will disable 2FA for your account.')) return
     try {
-      await apiClient.post('/api/auth/disable-2fa', {
-        userId: user.id
-      })
+      setIsDisabling2FA(true)
+      setDisable2FAError(null)
+      await apiClient.post('/api/auth/disable-2fa', { currentPassword, code })
       setTwoFactorEnabled(false)
+      setShowDisable2FAForm(false)
       setShow2FAModal(false)
-    } catch (error: any) {
-      setSetup2FAError(error.response?.data?.error || 'Failed to disable 2FA')
+    } catch (error: unknown) {
+      setDisable2FAError(t(disableTwoFactorErrorKey(error)))
+    } finally {
+      setIsDisabling2FA(false)
     }
+  }
+
+  // Everything the service keeps about the person, as a JSON file.
+  const handleExportData = async () => {
+    try {
+      setIsExporting(true)
+      setExportError(null)
+      const response = await apiClient.get('/api/auth/export', { responseType: 'blob' })
+      const url = URL.createObjectURL(response.data as Blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `growagentai-datos-${new Date().toISOString().slice(0, 10)}.json`
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      URL.revokeObjectURL(url)
+    } catch (error: unknown) {
+      setExportError(t(accountActionErrorKey(error, 'export')))
+    } finally {
+      setIsExporting(false)
+    }
+  }
+
+  // Irreversible: the server checks the password (and the 2FA code), erases everything, and this session ends.
+  const handleDeleteAccount = async ({ currentPassword, code }: DeleteAccountCredentials) => {
+    try {
+      setIsDeletingAccount(true)
+      setDeleteAccountError(null)
+      await apiClient.delete('/api/auth/account', { data: { currentPassword, code } })
+      await dispatch(logout())
+      // A full reload, so nothing of the erased account stays in memory.
+      window.location.assign('/login')
+    } catch (error: unknown) {
+      setDeleteAccountError(t(accountActionErrorKey(error, 'delete')))
+      setIsDeletingAccount(false)
+    }
+  }
+
+  const cancelDisable2FA = () => {
+    setShowDisable2FAForm(false)
+    setDisable2FAError(null)
+  }
+
+  const closeEnabled2FAModal = () => {
+    cancelDisable2FA()
+    setShow2FAModal(false)
   }
 
   return (
@@ -294,13 +376,25 @@ export default function SettingsPage() {
               </label>
               <input
                 type="number"
-                min="13"
-                max="120"
+                min={MIN_AGE}
+                max={MAX_AGE}
                 value={edad}
                 onChange={(e) => setEdad(e.target.value)}
                 className="w-full px-3 py-2 sm:py-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 min-h-[44px] text-sm sm:text-base"
                 placeholder={t('profile.enterAge')}
               />
+              {askParentalConsent && (
+                <label className="mt-3 flex items-start gap-2 text-sm text-gray-700 dark:text-gray-300">
+                  <input
+                    type="checkbox"
+                    data-testid="profile-parental-consent"
+                    checked={parentalConsent}
+                    onChange={(e) => setParentalConsent(e.target.checked)}
+                    className="mt-1 h-4 w-4"
+                  />
+                  <span>{t('age.parentalConsent')}</span>
+                </label>
+              )}
             </div>
 
             {/* Gender */}
@@ -332,6 +426,20 @@ export default function SettingsPage() {
                 className="w-full px-3 py-2 sm:py-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 min-h-[44px] text-sm sm:text-base"
                 placeholder={t('profile.occupationPlaceholder')}
               />
+            </div>
+
+            {/* Country (optional) */}
+            <div>
+              <label htmlFor="settings-country" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                {t('country.label')} <span className="text-gray-400 text-xs">{t('country.optional')}</span>
+              </label>
+              <CountrySelect
+                id="settings-country"
+                value={pais}
+                onChange={setPais}
+                className="w-full px-3 py-2 sm:py-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 min-h-[44px] text-sm sm:text-base"
+              />
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{t('country.help')}</p>
             </div>
 
             {/* Coaching Style */}
@@ -536,6 +644,45 @@ export default function SettingsPage() {
               <p className="font-medium text-gray-900">{t('profile.privacyPolicy')}</p>
               <p className="text-sm text-gray-600">{t('profile.viewPrivacyPractices')}</p>
             </button>
+
+            {/* Download my data */}
+            <button
+              onClick={handleExportData}
+              disabled={isExporting}
+              className="w-full text-left px-4 py-3 rounded-lg bg-gray-50 hover:bg-gray-100 transition disabled:opacity-50 dark:bg-gray-700 dark:hover:bg-gray-600"
+            >
+              <p className="font-medium text-gray-900 dark:text-gray-100">{t('profile.exportData')}</p>
+              <p className="text-sm text-gray-600 dark:text-gray-400">{isExporting ? t('profile.exportingData') : t('profile.exportDataHelp')}</p>
+            </button>
+            {exportError && (
+              <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+                {exportError}
+              </p>
+            )}
+
+            {/* Delete my account */}
+            {showDeleteAccount ? (
+              <div className="px-4 py-3 rounded-lg border border-red-200 dark:border-red-700">
+                <DeleteAccountForm
+                  twoFactorEnabled={twoFactorEnabled}
+                  isSubmitting={isDeletingAccount}
+                  error={deleteAccountError}
+                  onSubmit={handleDeleteAccount}
+                  onCancel={() => {
+                    setShowDeleteAccount(false)
+                    setDeleteAccountError(null)
+                  }}
+                />
+              </div>
+            ) : (
+              <button
+                onClick={() => setShowDeleteAccount(true)}
+                className="w-full text-left px-4 py-3 rounded-lg bg-red-50 hover:bg-red-100 transition dark:bg-red-900/20 dark:hover:bg-red-900/40"
+              >
+                <p className="font-medium text-red-700 dark:text-red-400">{t('profile.deleteAccount')}</p>
+                <p className="text-sm text-red-600 dark:text-red-400">{t('profile.deleteAccountHelp')}</p>
+              </button>
+            )}
           </div>
         </div>
 
@@ -609,17 +756,27 @@ export default function SettingsPage() {
                   <div className="bg-green-50 dark:bg-green-900/30 border border-green-200 dark:border-green-700 rounded-lg p-4">
                     <p className="text-green-700 dark:text-green-400 font-medium">✓ {t('profile.twoFactorAuthEnabled')}</p>
                   </div>
+                  {showDisable2FAForm ? (
+                    <DisableTwoFactorForm
+                      isSubmitting={isDisabling2FA}
+                      error={disable2FAError}
+                      onSubmit={handleDisable2FA}
+                      onCancel={cancelDisable2FA}
+                    />
+                  ) : (
+                    <button
+                      onClick={() => setShowDisable2FAForm(true)}
+                      className="w-full bg-red-600 text-white py-2 rounded-lg hover:bg-red-700 font-medium"
+                    >
+                      {t('profile.disable2FA')}
+                    </button>
+                  )}
                   <button
-                    onClick={handleDisable2FA}
-                    className="w-full bg-red-600 text-white py-2 rounded-lg hover:bg-red-700 font-medium"
+                    onClick={closeEnabled2FAModal}
+                    disabled={isDisabling2FA}
+                    className="w-full bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 py-2 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 disabled:opacity-50"
                   >
-                    {t('profile.disable2FA')}
-                  </button>
-                  <button
-                    onClick={() => setShow2FAModal(false)}
-                    className="w-full bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 py-2 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600"
-                  >
-                    Close
+                    {t('profile.close')}
                   </button>
                 </div>
               )}

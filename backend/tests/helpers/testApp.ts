@@ -6,13 +6,15 @@ import { resetRateLimiters } from '@/middleware/rateLimit';
 import { resetApiRateLimiters, type ApiRateLimits } from '@/middleware/apiRateLimit';
 import { CrisisDetector } from '@/services/CrisisDetector';
 import type { ProviderRouter } from '@/services/ProviderRouter';
-import type { ChatMessage, LLMResponse } from '@/types/providers';
+import type { KnowledgeRetriever } from '@/utils/knowledgeSearch';
+import type { ChatMessage, CompletionOptions, LLMResponse } from '@/types/providers';
 import { getTestDatabaseUrl } from '../setup/testDatabase';
 
 export interface RouteCall {
   message: string;
   context: string | undefined;
   history: ChatMessage[] | undefined;
+  options: CompletionOptions | undefined;
 }
 
 /**
@@ -22,15 +24,24 @@ export interface RouteCall {
 export class FakeProviderRouter {
   calls: RouteCall[] = [];
   nextContent = '¿Qué te gustaría conseguir con esta conversación?';
+  /** Fields to override in the next answers (e.g. usage, model, cost). */
+  nextResponse: Partial<LLMResponse> = {};
 
-  async route(message: string, context?: string, _crisis?: unknown, history?: ChatMessage[]): Promise<LLMResponse> {
-    this.calls.push({ message, context, history });
+  async route(
+    message: string,
+    context?: string,
+    _crisis?: unknown,
+    history?: ChatMessage[],
+    options?: CompletionOptions
+  ): Promise<LLMResponse> {
+    this.calls.push({ message, context, history, options });
     return {
       provider: 'fake',
       model: 'fake-model',
       content: this.nextContent,
       tokens: { input: 100, output: 20 },
-      cost: 0
+      cost: 0,
+      ...this.nextResponse
     };
   }
 
@@ -45,7 +56,9 @@ export interface TestContext {
 }
 
 /** Initializes the (test) database and builds the real Express app around a fake provider. */
-export async function buildTestApp(options: { rateLimits?: Partial<ApiRateLimits> } = {}): Promise<TestContext> {
+export async function buildTestApp(
+  options: { rateLimits?: Partial<ApiRateLimits>; knowledge?: KnowledgeRetriever } = {}
+): Promise<TestContext> {
   await initializeDatabase();
 
   // Belt and braces: the connection must be the safe test database.
@@ -58,7 +71,8 @@ export async function buildTestApp(options: { rateLimits?: Partial<ApiRateLimits
   const app = createApp({
     providerRouter: provider as unknown as ProviderRouter,
     crisisDetector: new CrisisDetector(),
-    rateLimits: options.rateLimits
+    rateLimits: options.rateLimits,
+    knowledge: options.knowledge
   });
   return { app, provider };
 }
@@ -89,13 +103,13 @@ export interface RegisteredUser {
 }
 
 /** Registers a user through the public API and returns its credentials and JWT. */
-export async function registerUser(app: Express, overrides: Partial<{ nombre: string; email: string; password: string }> = {}): Promise<RegisteredUser> {
+export async function registerUser(app: Express, overrides: Partial<{ nombre: string; email: string; password: string; edad: number }> = {}): Promise<RegisteredUser> {
   counter += 1;
   const email = overrides.email ?? `user${counter}-${Date.now()}@test.local`;
   const password = overrides.password ?? 'correct-horse-battery';
   const res = await request(app)
     .post('/api/auth/register')
-    .send({ nombre: overrides.nombre ?? `User ${counter}`, email, password });
+    .send({ nombre: overrides.nombre ?? `User ${counter}`, email, password, edad: overrides.edad ?? 30 });
   if (res.status !== 201) {
     throw new Error(`registerUser failed: ${res.status} ${JSON.stringify(res.body)}`);
   }

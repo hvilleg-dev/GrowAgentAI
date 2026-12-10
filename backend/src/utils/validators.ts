@@ -84,3 +84,16 @@ export function validateUUID(uuid: string): boolean {
   const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   return uuidRegex.test(uuid);
 }
+
+const countrySchema = Joi.string().trim().pattern(/^[A-Za-z]{2}$/).allow('', null);
+
+/**
+ * The optional country of a user (ISO 3166-1 alpha-2). Missing, null or empty means "not given" and clears
+ * the stored value; anything else must be two letters and is stored in upper case.
+ */
+export function parseCountry(value: unknown): { valid: true; country: string | null } | { valid: false } {
+  if (value === undefined || value === null) return { valid: true, country: null };
+  const { error, value: parsed } = countrySchema.validate(value);
+  if (error) return { valid: false };
+  return { valid: true, country: parsed ? String(parsed).toUpperCase() : null };
+}

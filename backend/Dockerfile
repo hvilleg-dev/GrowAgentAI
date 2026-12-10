@@ -38,6 +38,8 @@ COPY backend/tsconfig.dev.json ./
 COPY backend/src ./src
 # Runtime system-prompt templates only; RAG chunks are retrieved from PostgreSQL/pgvector.
 COPY backend/base_conocimientos ./base_conocimientos
+# Safety files: help resources by country, predefined safety replies and the classifier prompt.
+COPY backend/config ./config
 
 # Change ownership to nodejs user
 RUN chown -R nodejs:nodejs /app

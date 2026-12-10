@@ -18,7 +18,7 @@ describe('Authentication', () => {
     it('creates a user and returns a token', async () => {
       const res = await request(app)
         .post('/api/auth/register')
-        .send({ nombre: 'Ana', email: '  Ana@Test.LOCAL ', password: 'secret-password' });
+        .send({ nombre: 'Ana', email: '  Ana@Test.LOCAL ', password: 'secret-password', edad: 28 });
 
       expect(res.status).toBe(201);
       expect(res.body.token).toEqual(expect.any(String));
@@ -35,7 +35,7 @@ describe('Authentication', () => {
       await registerUser(app, { email: 'dup@test.local' });
       const res = await request(app)
         .post('/api/auth/register')
-        .send({ nombre: 'Other', email: 'DUP@test.local', password: 'another-password' });
+        .send({ nombre: 'Other', email: 'DUP@test.local', password: 'another-password', edad: 28 });
       expect(res.status).toBe(409);
     });
   });

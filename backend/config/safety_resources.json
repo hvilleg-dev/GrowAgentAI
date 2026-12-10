@@ -1,0 +1,127 @@
+{
+  "PE": {
+    "country": { "es": "Perú", "en": "Peru" },
+    "crisisLines": [
+      {
+        "name": { "es": "Línea 113 (MINSA)", "en": "Line 113 (Ministry of Health)" },
+        "phone": "113",
+        "tel": "113",
+        "instructions": {
+          "es": "Marca 113 y elige la opción de salud mental.",
+          "en": "Dial 113 and choose the mental health option."
+        },
+        "hours": "24/7",
+        "channels": ["call"]
+      }
+    ],
+    "emergency": [
+      { "name": { "es": "SAMU (ambulancia)", "en": "SAMU (ambulance)" }, "phone": "106", "tel": "106" },
+      { "name": { "es": "Policía", "en": "Police" }, "phone": "105", "tel": "105" },
+      { "name": { "es": "Bomberos", "en": "Fire department" }, "phone": "116", "tel": "116" }
+    ],
+    "source": "https://www.gob.pe/institucion/minsa/noticias/1018284-dia-mundial-de-prevencion-del-suicidio-linea-113-registra-2100-atenciones-realizadas-a-pensamiento-y-conducta-suicida",
+    "verifiedAt": "2026-12-09"
+  },
+  "MX": {
+    "country": { "es": "México", "en": "Mexico" },
+    "crisisLines": [
+      {
+        "name": { "es": "Línea de la Vida (CONASAMA)", "en": "Línea de la Vida (CONASAMA)" },
+        "phone": "800 911 2000",
+        "tel": "8009112000",
+        "instructions": {
+          "es": "Llama al 800 911 2000.",
+          "en": "Call 800 911 2000."
+        },
+        "hours": "24/7",
+        "channels": ["call"]
+      }
+    ],
+    "emergency": [
+      { "name": { "es": "Emergencias", "en": "Emergency services" }, "phone": "911", "tel": "911" }
+    ],
+    "source": "https://www.gob.mx/conasama/articulos/campana-detengamos-el-suicidio",
+    "verifiedAt": "2026-12-09"
+  },
+  "CL": {
+    "country": { "es": "Chile", "en": "Chile" },
+    "crisisLines": [
+      {
+        "name": {
+          "es": "*4141 Línea de Prevención del Suicidio (MINSAL)",
+          "en": "*4141 Suicide Prevention Line (MINSAL)"
+        },
+        "phone": "*4141",
+        "tel": "*4141",
+        "instructions": {
+          "es": "Llama al *4141 desde un teléfono celular.",
+          "en": "Dial *4141 from a mobile phone."
+        },
+        "hours": "24/7",
+        "channels": ["call"]
+      }
+    ],
+    "emergency": [
+      { "name": { "es": "Ambulancia", "en": "Ambulance" }, "phone": "131", "tel": "131" },
+      { "name": { "es": "Carabineros", "en": "Police (Carabineros)" }, "phone": "133", "tel": "133" }
+    ],
+    "source": "https://www.minsal.cl/ministerio-de-salud-anuncio-fono-4141-de-prevencion-del-suicidio/",
+    "verifiedAt": "2026-12-09"
+  },
+  "ES": {
+    "country": { "es": "España", "en": "Spain" },
+    "crisisLines": [
+      {
+        "name": {
+          "es": "Línea 024 de atención a la conducta suicida (Ministerio de Sanidad)",
+          "en": "Line 024 for suicidal crisis support (Ministry of Health)"
+        },
+        "phone": "024",
+        "tel": "024",
+        "instructions": {
+          "es": "Llama al 024.",
+          "en": "Call 024."
+        },
+        "hours": "24/7",
+        "channels": ["call"]
+      }
+    ],
+    "emergency": [
+      { "name": { "es": "Emergencias", "en": "Emergency services" }, "phone": "112", "tel": "112" }
+    ],
+    "source": "https://www.sanidad.gob.es/linea024/home.htm",
+    "verifiedAt": "2026-12-09"
+  },
+  "US": {
+    "country": { "es": "Estados Unidos", "en": "United States" },
+    "crisisLines": [
+      {
+        "name": { "es": "988 Línea de Prevención del Suicidio y Crisis", "en": "988 Suicide & Crisis Lifeline" },
+        "phone": "988",
+        "tel": "988",
+        "instructions": {
+          "es": "Llama al 988 y marca 2 para español, envía el texto AYUDA al 988, o usa el chat en 988lifeline.org/es/chat.",
+          "en": "Call or text 988, or use the chat at 988lifeline.org/chat."
+        },
+        "hours": "24/7",
+        "channels": ["call", "sms", "chat"],
+        "sms": { "number": "988", "keyword": { "es": "AYUDA", "en": "" } },
+        "chatUrl": { "es": "https://988lifeline.org/es/chat/", "en": "https://988lifeline.org/chat/" }
+      }
+    ],
+    "emergency": [
+      { "name": { "es": "Emergencias", "en": "Emergency services" }, "phone": "911", "tel": "911" }
+    ],
+    "source": "https://988lifeline.org/get-help/",
+    "verifiedAt": "2026-12-09"
+  },
+  "DEFAULT": {
+    "directoryUrl": "https://findahelpline.com/",
+    "emergencyHint": {
+      "es": "Llama al número de emergencias de tu país.",
+      "en": "Call your local emergency number."
+    },
+    "source": "https://findahelpline.com/about",
+    "verifiedAt": "2026-12-09"
+  }
+}

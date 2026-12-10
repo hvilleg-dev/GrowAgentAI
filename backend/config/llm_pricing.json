@@ -1,0 +1,65 @@
+{
+  "version": 2,
+  "currency": "USD",
+  "unit": "per_million_tokens",
+  "updatedAt": "2026-12-09",
+  "notes": "Only models listed here have a known price. A model that is not listed is recorded with its tokens and a null cost: prices are never guessed. Edit this file (and bump version/updatedAt) when a provider changes its prices or a model is added. Standard per-token rates only: the surcharges for very long prompts (Claude Haiku 5.5 above 100K tokens; OpenAI models above 272K input tokens), batch/flex discounts, regional data-residency fees and prompt-cache writes are not modelled, so a call that uses them is under- or over-estimated.",
+  "models": {
+    "claude-haiku-5-5": {
+      "input": 0.1,
+      "cachedInput": 0.01,
+      "output": 0.5,
+      "source": "Anthropic API pricing page (platform.claude.com/docs/en/about-claude/pricing), checked 2026-12-09 in the project owner's verified price report",
+      "verifiedAt": "2026-12-09"
+    },
+    "claude-sonnet-5-5": {
+      "input": 2,
+      "cachedInput": 0.1,
+      "output": 10,
+      "source": "Anthropic API pricing page (platform.claude.com/docs/en/about-claude/pricing), checked 2026-12-09 in the project owner's verified price report",
+      "verifiedAt": "2026-12-09"
+    },
+    "claude-opus-5-5": {
+      "input": 4,
+      "cachedInput": 0.2,
+      "output": 20,
+      "source": "Anthropic API pricing page (platform.claude.com/docs/en/about-claude/pricing), checked 2026-12-09 in the project owner's verified price report",
+      "verifiedAt": "2026-12-09"
+    },
+    "claude-fable-5-2": {
+      "input": 8,
+      "cachedInput": 0.2,
+      "output": 40,
+      "source": "Anthropic API pricing page (platform.claude.com/docs/en/about-claude/pricing), checked 2026-12-09 in the project owner's verified price report",
+      "verifiedAt": "2026-12-09"
+    },
+    "gpt-6-luna": {
+      "input": 0.1,
+      "cachedInput": 0.01,
+      "output": 0.5,
+      "source": "OpenAI API pricing page (developers.openai.com/api/docs/pricing), checked 2026-12-09 in the project owner's verified price report",
+      "verifiedAt": "2026-12-09"
+    },
+    "gpt-6.1-terra": {
+      "input": 1,
+      "cachedInput": 0.05,
+      "output": 5,
+      "source": "OpenAI API pricing page (developers.openai.com/api/docs/pricing), checked 2026-12-09 in the project owner's verified price report",
+      "verifiedAt": "2026-12-09"
+    },
+    "gpt-6.2-sol": {
+      "input": 2,
+      "cachedInput": 0.1,
+      "output": 10,
+      "source": "OpenAI API pricing page (developers.openai.com/api/docs/pricing), checked 2026-12-09 in the project owner's verified price report",
+      "verifiedAt": "2026-12-09"
+    },
+    "gpt-6.2-astra": {
+      "input": 8,
+      "cachedInput": 0.4,
+      "output": 40,
+      "source": "OpenAI API pricing page (developers.openai.com/api/docs/pricing), checked 2026-12-09 in the project owner's verified price report",
+      "verifiedAt": "2026-12-09"
+    }
+  }
+}

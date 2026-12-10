@@ -9,10 +9,20 @@ import { createSessionRoutes } from '@/routes/session.routes';
 import { createAuthRoutes } from '@/routes/auth.routes';
 import { createGoalRoutes } from '@/routes/goal.routes';
 import { createFeedbackRoutes } from '@/routes/feedback.routes';
+import {
+  createCommitmentRoutes,
+  createMilestoneRoutes,
+  createCheckInRoutes,
+  createInsightRoutes,
+  createSnapshotRoutes,
+  createAnalyticsRoutes
+} from '@/routes/progress.routes';
 import { AppError } from '@/errors/AppError';
 import { authMiddleware } from '@/middleware/auth.middleware';
 import { ApiRateLimits, createApiRateLimiters, parseApiRateLimits } from '@/middleware/apiRateLimit';
 import logger from '@/utils/logger';
+import type { BudgetService } from '@/services/cost/BudgetService';
+import type { KnowledgeRetriever } from '@/utils/knowledgeSearch';
 
 export interface AppDependencies {
   providerRouter: ProviderRouter;
@@ -21,6 +31,10 @@ export interface AppDependencies {
   port?: number;
   /** Request budgets. Anything not given comes from the environment, then from the defaults. */
   rateLimits?: Partial<ApiRateLimits>;
+  /** Monthly AI budget. Without one, the chat builds its own from the environment. */
+  budget?: BudgetService;
+  /** Corpus retrieval for the chat. Without one, the chat builds its own from the environment. */
+  knowledge?: KnowledgeRetriever;
 }
 
 /**
@@ -46,7 +60,7 @@ export function parseTrustProxy(value: string | undefined): boolean | number | s
   return raw;
 }
 
-export function createApp({ providerRouter, crisisDetector, port, rateLimits }: AppDependencies): Express {
+export function createApp({ providerRouter, crisisDetector, port, rateLimits, budget, knowledge }: AppDependencies): Express {
   const app: Express = express();
   const limiters = createApiRateLimiters(parseApiRateLimits(process.env, rateLimits));
   app.set('trust proxy', parseTrustProxy(process.env.TRUST_PROXY));
@@ -113,10 +127,17 @@ export function createApp({ providerRouter, crisisDetector, port, rateLimits }: 
   // Sending a chat message calls the model, so it also has its own, tighter budgets.
   app.use('/api/chat', authMiddleware, limiters.user);
   app.post('/api/chat', limiters.chatPerMinute, limiters.chatPerDay);
-  app.use('/api/chat', createChatRoutes(providerRouter, crisisDetector));
+  app.use('/api/chat', createChatRoutes(providerRouter, crisisDetector, budget, knowledge));
   app.use('/api/sessions', authMiddleware, limiters.user, createSessionRoutes());
   app.use('/api/goals', authMiddleware, limiters.user, createGoalRoutes());
   app.use('/api/feedback', authMiddleware, limiters.user, createFeedbackRoutes());
+  // Progress Engine (F3.1).
+  app.use('/api/commitments', authMiddleware, limiters.user, createCommitmentRoutes());
+  app.use('/api/milestones', authMiddleware, limiters.user, createMilestoneRoutes());
+  app.use('/api/check-ins', authMiddleware, limiters.user, createCheckInRoutes());
+  app.use('/api/insights', authMiddleware, limiters.user, createInsightRoutes());
+  app.use('/api/progress-snapshots', authMiddleware, limiters.user, createSnapshotRoutes());
+  app.use('/api/analytics', authMiddleware, limiters.user, createAnalyticsRoutes());
 
   // Sentry error handler (before custom error handler)
   app.use(Sentry.Handlers.errorHandler());

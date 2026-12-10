@@ -87,6 +87,13 @@ export class Sesion {
   @Column({ nullable: true, type: 'varchar', length: 255 })
   deviceId?: string;
 
+  /**
+   * Set once a turn of this session received the predefined safety reply (RISK / IMMINENT).
+   * It marks the session for the rest of its life: later turns keep the supportive tone.
+   */
+  @Column({ type: 'boolean', default: false })
+  safetyHold: boolean;
+
   @ManyToOne(() => Usuario, usuario => usuario.sesiones)
   @JoinColumn({ name: 'usuarioId' })
   usuario: Usuario;

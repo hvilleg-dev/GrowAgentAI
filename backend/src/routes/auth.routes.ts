@@ -11,9 +11,14 @@ import {
   generateTwoFactorToken,
   verifyTwoFactorToken,
   authMiddleware,
-  AuthRequest
+  AuthRequest,
+  TwoFactorTokenClaims
 } from '@/middleware/auth.middleware';
+import { consumeTwoFactorToken } from '@/utils/twoFactorTokenStore';
+import { exportAccountData, deleteAccount } from '@/utils/accountData';
 import { createRateLimiter, clientIp } from '@/middleware/rateLimit';
+import { parseCountry } from '@/utils/validators';
+import { checkAge, isParentalConsentGiven, parseAge, MIN_AGE } from '@/config/ageGate';
 import { hashPassword, verifyPassword, burnPasswordCheck, MAX_PASSWORD_LENGTH } from '@/utils/password';
 
 const FIFTEEN_MINUTES = 15 * 60 * 1000;
@@ -34,6 +39,19 @@ function ownUserId(req: Request, res: Response, claimed?: unknown): string | nul
 
 function isPasswordInput(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0 && value.length <= MAX_PASSWORD_LENGTH;
+}
+
+/** Request that has passed the second-factor token check (login step of /verify-2fa). */
+type TwoFactorRequest = AuthRequest & { twoFactorToken?: TwoFactorTokenClaims };
+
+/** True when `code` is the current TOTP code for the base32 `secret` (±2 time steps of tolerance). */
+function isValidTotp(secret: string, code: string): boolean {
+  return speakeasy.totp.verify({
+    secret,
+    encoding: 'base32',
+    token: code,
+    window: 2 // Allow 2 time windows (±30 seconds)
+  });
 }
 
 function bearerToken(req: Request): string | undefined {
@@ -81,11 +99,18 @@ export function createAuthRoutes(): Router {
     max: 10,
     key: req => `${clientIp(req)}|${(req as AuthRequest).userId}`
   });
+  // Disabling 2FA re-checks the password and a TOTP code, so wrong guesses are limited too.
+  const disableTwoFactorPerUser = createRateLimiter({
+    name: 'disable-2fa',
+    windowMs: FIFTEEN_MINUTES,
+    max: 5,
+    key: req => `${clientIp(req)}|${(req as AuthRequest).userId}`
+  });
 
   // Register
   router.post('/register', registerPerIp, async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { nombre, name, email, password, edad, genero } = req.body;
+      const { nombre, name, email, password, edad, genero, pais, parentalConsent } = req.body;
       const fullName = nombre || name;
 
       if (!fullName || typeof email !== 'string' || !email.trim() || !isPasswordInput(password)) {
@@ -95,10 +120,27 @@ export function createAuthRoutes(): Router {
         return;
       }
 
+      // Optional country (used to pick help resources); only its format is checked.
+      const country = parseCountry(pais);
+      if (!country.valid) {
+        res.status(400).json({ error: 'Invalid field: pais' });
+        return;
+      }
+
       // Normalize email and password
       const normalizedEmail = email.toLowerCase().trim();
       const normalizedPassword = password.trim();
-      const edadNumber = edad ? (typeof edad === 'string' ? parseInt(edad, 10) : Number(edad)) : undefined;
+
+      // Minimum age and, for 16 and 17, the parents' authorization. Checked before the email lookup and before saving anything.
+      const ageCheck = checkAge(edad);
+      if ('code' in ageCheck) {
+        res.status(400).json({ error: ageCheck.code === 'AGE_BELOW_MINIMUM' ? `Minimum age is ${MIN_AGE}` : 'Invalid field: edad', code: ageCheck.code });
+        return;
+      }
+      if (ageCheck.needsParentalConsent && !isParentalConsentGiven(parentalConsent)) {
+        res.status(400).json({ error: 'Parental authorization is required', code: 'PARENTAL_CONSENT_REQUIRED' });
+        return;
+      }
 
       const existingUser = await usuarioRepo
         .createQueryBuilder('usuario')
@@ -116,9 +158,11 @@ export function createAuthRoutes(): Router {
       usuario.nombre = fullName;
       usuario.email = normalizedEmail;
       usuario.passwordHash = await hashPassword(normalizedPassword);
-      usuario.edad = edadNumber;
+      usuario.edad = ageCheck.age;
+      usuario.consentimientoParentalEn = ageCheck.needsParentalConsent ? new Date() : null;
       usuario.genero = genero || undefined;
       usuario.idioma = 'es';
+      usuario.pais = country.country;
       usuario.activo = true;
 
       await usuarioRepo.save(usuario);
@@ -131,7 +175,8 @@ export function createAuthRoutes(): Router {
           name: usuario.nombre,
           email: usuario.email,
           edad: usuario.edad,
-          genero: usuario.genero
+          genero: usuario.genero,
+          pais: usuario.pais ?? null
         }
       });
     } catch (error) {
@@ -198,7 +243,8 @@ export function createAuthRoutes(): Router {
             name: usuario.nombre,
             email: usuario.email,
             edad: usuario.edad,
-            genero: usuario.genero
+            genero: usuario.genero,
+            pais: usuario.pais ?? null
           }
         });
         return;
@@ -213,7 +259,8 @@ export function createAuthRoutes(): Router {
           name: usuario.nombre,
           email: usuario.email,
           edad: usuario.edad,
-          genero: usuario.genero
+          genero: usuario.genero,
+          pais: usuario.pais ?? null
         },
         token
       });
@@ -316,9 +363,16 @@ export function createAuthRoutes(): Router {
   // Update profile (new endpoint for coaching profile data)
   router.put('/profile', authMiddleware, async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { userId: claimedUserId, edad, genero, ocupacion, estiloCoaching } = req.body;
+      const { userId: claimedUserId, edad, genero, ocupacion, estiloCoaching, pais, parentalConsent } = req.body;
       const userId = ownUserId(req, res, claimedUserId);
       if (!userId) return;
+
+      // Optional country (used to pick help resources). Checked before anything is changed.
+      const country = pais !== undefined ? parseCountry(pais) : null;
+      if (country && !country.valid) {
+        res.status(400).json({ error: 'Invalid field: pais' });
+        return;
+      }
 
       const usuario = await usuarioRepo.findOne({ where: { id: userId } });
       if (!usuario) {
@@ -326,10 +380,26 @@ export function createAuthRoutes(): Router {
         return;
       }
 
-      if (edad !== undefined) usuario.edad = edad;
+      // The age is checked like at registration, but only when it changes: accounts made before the rule keep theirs.
+      if (edad !== undefined && parseAge(edad) !== usuario.edad) {
+        const ageCheck = checkAge(edad);
+        if ('code' in ageCheck) {
+          res.status(400).json({ error: ageCheck.code === 'AGE_BELOW_MINIMUM' ? `Minimum age is ${MIN_AGE}` : 'Invalid field: edad', code: ageCheck.code });
+          return;
+        }
+        if (ageCheck.needsParentalConsent && !usuario.consentimientoParentalEn) {
+          if (!isParentalConsentGiven(parentalConsent)) {
+            res.status(400).json({ error: 'Parental authorization is required', code: 'PARENTAL_CONSENT_REQUIRED' });
+            return;
+          }
+          usuario.consentimientoParentalEn = new Date();
+        }
+        usuario.edad = ageCheck.age;
+      }
       if (genero !== undefined) usuario.genero = genero;
       if (ocupacion !== undefined) usuario.ocupacion = ocupacion;
       if (estiloCoaching !== undefined) usuario.estiloCoaching = estiloCoaching;
+      if (country && country.valid) usuario.pais = country.country;
 
       await usuarioRepo.save(usuario);
 
@@ -343,6 +413,7 @@ export function createAuthRoutes(): Router {
           genero: usuario.genero,
           ocupacion: usuario.ocupacion,
           estiloCoaching: usuario.estiloCoaching,
+          pais: usuario.pais ?? null,
           idioma: usuario.idioma,
           tema: usuario.tema
         }
@@ -397,15 +468,41 @@ export function createAuthRoutes(): Router {
     }
   });
 
-  // Disable 2FA (requires a session)
-  router.post('/disable-2fa', authMiddleware, async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  // Disable 2FA. Requires a session AND re-authentication: the current password and a valid
+  // current TOTP code from the authenticator app.
+  router.post('/disable-2fa', authMiddleware, disableTwoFactorPerUser, async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const userId = ownUserId(req, res, req.body?.userId);
+      const { userId: claimedUserId, currentPassword, code } = req.body ?? {};
+      const userId = ownUserId(req, res, claimedUserId);
       if (!userId) return;
+
+      if (!isPasswordInput(currentPassword) || typeof code !== 'string' || !code.trim()) {
+        res.status(400).json({
+          error: 'Missing required fields: currentPassword, code',
+          code: 'REAUTH_REQUIRED'
+        });
+        return;
+      }
 
       const usuario = await usuarioRepo.findOne({ where: { id: userId } });
       if (!usuario) {
         res.status(404).json({ error: 'User not found' });
+        return;
+      }
+
+      if (!usuario.twoFactorEnabled || !usuario.twoFactorSecret) {
+        res.status(400).json({ error: '2FA is not enabled', code: 'TWO_FACTOR_NOT_ENABLED' });
+        return;
+      }
+
+      const check = await verifyPassword(currentPassword.trim(), usuario.passwordHash);
+      if (!check.valid) {
+        res.status(401).json({ error: 'Current password is incorrect', code: 'INVALID_PASSWORD' });
+        return;
+      }
+
+      if (!isValidTotp(usuario.twoFactorSecret, code.trim())) {
+        res.status(401).json({ error: 'Invalid 2FA code', code: 'INVALID_2FA_CODE' });
         return;
       }
 
@@ -416,6 +513,83 @@ export function createAuthRoutes(): Router {
       res.status(200).json({ message: '2FA disabled' });
     } catch (error) {
       logger.error('Disable 2FA error:', error);
+      next(error);
+    }
+  });
+
+  // Download everything the service keeps about the caller. Heavy (every message), so one per minute per user.
+  const exportPerUser = createRateLimiter({
+    name: 'account-export',
+    windowMs: 60 * 1000,
+    max: 1,
+    countSuccessful: true,
+    key: req => `${(req as AuthRequest).userId}`
+  });
+  router.get('/export', authMiddleware, exportPerUser, async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const data = await exportAccountData((req as AuthRequest).userId as string);
+      if (!data.profile) {
+        res.status(404).json({ error: 'User not found' });
+        return;
+      }
+      res.setHeader('Content-Disposition', `attachment; filename="growagentai-datos-${data.exportedAt.slice(0, 10)}.json"`);
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(200).json(data);
+    } catch (error) {
+      logger.error('Account export error:', error);
+      next(error);
+    }
+  });
+
+  // Close the account and erase its data. Irreversible, so it asks for the password again (and the 2FA code when 2FA is on).
+  const deleteAccountPerUser = createRateLimiter({
+    name: 'delete-account',
+    windowMs: FIFTEEN_MINUTES,
+    max: 5,
+    key: req => `${clientIp(req)}|${(req as AuthRequest).userId}`
+  });
+  router.delete('/account', authMiddleware, deleteAccountPerUser, async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { currentPassword, code } = req.body ?? {};
+      const userId = (req as AuthRequest).userId as string;
+
+      if (!isPasswordInput(currentPassword)) {
+        res.status(400).json({ error: 'Missing required field: currentPassword', code: 'REAUTH_REQUIRED' });
+        return;
+      }
+
+      const usuario = await usuarioRepo.findOne({ where: { id: userId } });
+      if (!usuario) {
+        res.status(404).json({ error: 'User not found' });
+        return;
+      }
+
+      const check = await verifyPassword(currentPassword.trim(), usuario.passwordHash);
+      if (!check.valid) {
+        res.status(401).json({ error: 'Current password is incorrect', code: 'INVALID_PASSWORD' });
+        return;
+      }
+
+      if (usuario.twoFactorEnabled && usuario.twoFactorSecret) {
+        if (typeof code !== 'string' || !code.trim()) {
+          res.status(400).json({ error: 'Missing required field: code', code: 'REAUTH_REQUIRED' });
+          return;
+        }
+        if (!isValidTotp(usuario.twoFactorSecret, code.trim())) {
+          res.status(401).json({ error: 'Invalid 2FA code', code: 'INVALID_2FA_CODE' });
+          return;
+        }
+      }
+
+      const deleted = await deleteAccount(userId);
+      if (!deleted) {
+        res.status(404).json({ error: 'User not found' });
+        return;
+      }
+      logger.info('Account deleted by its owner');
+      res.status(200).json({ message: 'Account deleted' });
+    } catch (error) {
+      logger.error('Delete account error:', error);
       next(error);
     }
   });
@@ -436,7 +610,9 @@ export function createAuthRoutes(): Router {
     }
 
     try {
-      (req as AuthRequest).userId = verifyTwoFactorToken(token).userId;
+      const claims = verifyTwoFactorToken(token);
+      (req as TwoFactorRequest).userId = claims.userId;
+      (req as TwoFactorRequest).twoFactorToken = claims;
       next();
     } catch (error) {
       if (error instanceof jwt.TokenExpiredError) {
@@ -471,14 +647,7 @@ export function createAuthRoutes(): Router {
         return;
       }
 
-      const isCodeValid = speakeasy.totp.verify({
-        secret: usuario.twoFactorSecret,
-        encoding: 'base32',
-        token: code,
-        window: 2 // Allow 2 time windows (±30 seconds)
-      });
-
-      if (!isCodeValid) {
+      if (!isValidTotp(usuario.twoFactorSecret, code)) {
         res.status(401).json({ error: 'Invalid 2FA code' });
         return;
       }
@@ -487,10 +656,22 @@ export function createAuthRoutes(): Router {
       if (setupMode === true || setupMode === 'true') {
         usuario.twoFactorEnabled = true;
         await usuarioRepo.save(usuario);
-      } else if (!usuario.twoFactorEnabled) {
+      } else {
         // During login, 2FA must already be enabled
-        res.status(400).json({ error: '2FA not enabled for this user' });
-        return;
+        if (!usuario.twoFactorEnabled) {
+          res.status(400).json({ error: '2FA not enabled for this user' });
+          return;
+        }
+
+        // The temporary token is good for one successful verification only.
+        const claims = (req as TwoFactorRequest).twoFactorToken;
+        if (!claims || !(await consumeTwoFactorToken(claims.jti, claims.exp))) {
+          res.status(401).json({
+            error: 'This two-factor token has already been used. Log in again.',
+            code: 'TWO_FACTOR_TOKEN_USED'
+          });
+          return;
+        }
       }
 
       // Generate final token after successful 2FA
@@ -536,6 +717,7 @@ export function createAuthRoutes(): Router {
         genero: usuario.genero,
         ocupacion: usuario.ocupacion,
         estiloCoaching: usuario.estiloCoaching,
+        pais: usuario.pais ?? null,
         theme: usuario.tema || 'light',
         language: usuario.idioma || 'es',
         twoFactorEnabled: usuario.twoFactorEnabled

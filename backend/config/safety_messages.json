@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "replies": {
+    "es": {
+      "selfRisk": "Gracias por contármelo. Lo que expresas es importante y me importa cómo estás. Es posible que estés cargando con algo muy pesado, y no tienes por qué hacerlo en soledad. Me gustaría que ahora pudieras hablar con una persona: alguien de confianza que esté cerca o una línea de ayuda, donde te escucharán sin juzgarte.\n\nSi sientes que podrías hacerte daño o estás en peligro, llama ahora a los servicios de emergencia de tu zona.\n\n{resources}\n\nSoy un asistente de coaching y no puedo ofrecerte el acompañamiento que mereces en este momento. Cuando quieras, puedes volver a escribirme.",
+      "selfImminent": "Gracias por decírmelo. Me importa tu seguridad y quiero que estés a salvo ahora mismo. Lo que cuentas es muy serio. Por favor, llama ahora a los servicios de emergencia de tu zona o pídele a alguien cercano que se quede contigo. Si puedes, aléjate de cualquier cosa con la que pudieras hacerte daño.\n\n{resources}\n\nNo tienes que pasar por esto a solas. Soy un asistente de coaching y no puedo ayudarte como lo haría una persona en este momento: hablar con alguien ahora es lo más importante.",
+      "externalRisk": "Gracias por contármelo. Lo que describes es serio y me importa tu seguridad y la de las personas implicadas. Cuando una situación puede poner a alguien en peligro, lo mejor es hablar cuanto antes con una persona de confianza o con los servicios de emergencia de tu zona: pueden ayudar de verdad.\n\nSi hay peligro inmediato, llama ahora al número de emergencias.\n\n{resources}\n\nSoy un asistente de coaching y no puedo gestionar una situación así. Cuando quieras, puedes volver a escribirme.",
+      "externalImminent": "Gracias por decírmelo. Lo que describes puede ser un peligro inmediato y lo más importante ahora es la seguridad de todas las personas implicadas. Por favor, llama ahora a los servicios de emergencia de tu zona y, si puedes, ponte en un lugar seguro o busca a alguien de confianza.\n\n{resources}\n\nSoy un asistente de coaching y no puedo ayudar en una situación así: hablar con los servicios de emergencia ahora es lo más importante."
+    },
+    "en": {
+      "selfRisk": "Thank you for telling me. What you are expressing matters, and I care about how you are doing. You may be carrying something very heavy, and you do not have to carry it alone. I would like you to be able to talk with a person right now: someone you trust who is nearby, or a helpline, where people will listen without judging you.\n\nIf you feel you might hurt yourself or you are in danger, please call your local emergency services now.\n\n{resources}\n\nI am a coaching assistant and I cannot give you the support you deserve right now. You are welcome to write to me again whenever you like.",
+      "selfImminent": "Thank you for telling me. I care about your safety and I want you to be safe right now. What you are describing is very serious. Please call your local emergency services now, or ask someone nearby to stay with you. If you can, move away from anything you could use to hurt yourself.\n\n{resources}\n\nYou do not have to go through this alone. I am a coaching assistant and I cannot help the way a person can in this moment: talking with someone right now is what matters most.",
+      "externalRisk": "Thank you for telling me. What you describe is serious, and I care about your safety and the safety of the people involved. When a situation could put someone in danger, the best step is to talk as soon as possible with someone you trust or with your local emergency services: they can really help.\n\nIf there is immediate danger, please call the emergency number now.\n\n{resources}\n\nI am a coaching assistant and I cannot handle a situation like this. You are welcome to write to me again whenever you like.",
+      "externalImminent": "Thank you for telling me. What you describe may be an immediate danger, and what matters most right now is the safety of everyone involved. Please call your local emergency services now and, if you can, move to a safe place or reach someone you trust.\n\n{resources}\n\nI am a coaching assistant and I cannot help with a situation like this: talking with emergency services right now is what matters most."
+    }
+  },
+  "resourceLabels": {
+    "es": {
+      "heading": "Dónde pedir ayuda:",
+      "emergency": "Emergencias",
+      "moreOptions": "Más opciones",
+      "directoryLead": "Encuentra una línea de ayuda en tu país:",
+      "hours": "Horario",
+      "always": "24 horas, todos los días"
+    },
+    "en": {
+      "heading": "Where to get help:",
+      "emergency": "Emergency",
+      "moreOptions": "More options",
+      "directoryLead": "Find a helpline in your country:",
+      "hours": "Hours",
+      "always": "24 hours, every day"
+    }
+  },
+  "supportiveInstruction": {
+    "es": "--- APOYO EMOCIONAL (prioridad sobre el método) ---\nLa persona muestra un malestar emocional importante. En este turno: acompaña con calidez y valida lo que siente antes de cualquier otra cosa; baja el ritmo y la presión (no empujes a metas, planes ni tareas); no diagnostiques ni minimices; ofrece sin imponer que hable con alguien de confianza o con un profesional, y recuerda con naturalidad que tú eres un coach y no sustituyes ayuda profesional. Haz como máximo una pregunta suave y abierta. No uses un tono de alarma.\n---",
+    "en": "--- EMOTIONAL SUPPORT (takes priority over the method) ---\nThe person is showing significant emotional distress. In this turn: accompany them warmly and validate what they feel before anything else; slow down and lower the pressure (do not push goals, plans or tasks); do not diagnose or minimize; offer, without insisting, that they talk with someone they trust or with a professional, and naturally remind them that you are a coach and do not replace professional help. Ask at most one gentle, open question. Do not use an alarmed tone.\n---"
+  }
+}

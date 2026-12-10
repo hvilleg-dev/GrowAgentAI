@@ -39,6 +39,10 @@ export class Usuario {
   @Column({ nullable: true })
   edad?: number;
 
+  /** When a person of 16 or 17 stated that their parents or guardians authorize the use of the app (NULL: no statement). */
+  @Column({ type: 'timestamp', nullable: true })
+  consentimientoParentalEn?: Date | null;
+
   @Column({ length: 20, nullable: true })
   genero?: string;
 
@@ -47,6 +51,10 @@ export class Usuario {
 
   @Column({ nullable: true, length: 50 })
   estiloCoaching?: string;
+
+  /** ISO 3166-1 alpha-2 country code chosen by the user; selects the help resources shown in the safety response. */
+  @Column({ type: 'varchar', length: 2, nullable: true })
+  pais?: string | null;
 
   @Column({ default: true })
   activo: boolean;

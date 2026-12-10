@@ -26,8 +26,13 @@ export class AlertaCrisis {
   })
   nivelRiesgo: 'bajo' | 'medio' | 'alto' | 'critico';
 
+  /** Machine-readable indicator code (never the user's own words). */
   @Column('text')
   indicador: string;
+
+  /** Detection layer that set the level: the pattern layer or the model classifier. */
+  @Column({ type: 'varchar', length: 20, nullable: true })
+  capaDeteccion?: 'regex' | 'classifier' | null;
 
   @Column({ nullable: true, type: 'text' })
   notas?: string;

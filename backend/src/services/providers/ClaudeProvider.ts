@@ -1,7 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
-import { ILLMProvider, ChatMessage } from '@/types/providers';
+import { ILLMProvider, ChatMessage, CompletionOptions, ProviderCompletion } from '@/types/providers';
 import { ProviderError } from '@/errors/AppError';
-import { LIMITES_COSTO } from '@/constants/coaching';
 
 export class ClaudeProvider implements ILLMProvider {
   name = 'claude' as const;
@@ -14,6 +13,16 @@ export class ClaudeProvider implements ILLMProvider {
   }
 
   async getCompletion(prompt: string, context?: string, history?: ChatMessage[]): Promise<string> {
+    return (await this.complete(prompt, context, history)).content;
+  }
+
+  /** The answer plus the model the API reports and its token usage (input includes cache reads). */
+  async complete(
+    prompt: string,
+    context?: string,
+    history?: ChatMessage[],
+    options: CompletionOptions = {}
+  ): Promise<ProviderCompletion> {
     try {
       const systemMessage = context || 'Eres un coach profesional de GROW framework.';
       const messages: Anthropic.MessageParam[] = [
@@ -25,7 +34,7 @@ export class ClaudeProvider implements ILLMProvider {
       ];
       const response = await this.client.messages.create({
         model: this.model,
-        max_tokens: 1024,
+        max_tokens: Math.min(1024, options.maxCompletionTokens ?? 1024),
         system: systemMessage,
         messages
       });
@@ -35,7 +44,19 @@ export class ClaudeProvider implements ILLMProvider {
         throw new Error('Unexpected response type from Claude');
       }
 
-      return content.text;
+      // The installed SDK types predate the prompt-cache counters; the API sends them when caching is used.
+      const reported = response.usage as
+        | { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number | null; cache_creation_input_tokens?: number | null }
+        | undefined;
+      const usage = reported
+        ? {
+            // Cache reads and writes are input tokens too; the API reports them separately.
+            input: (reported.input_tokens ?? 0) + (reported.cache_read_input_tokens ?? 0) + (reported.cache_creation_input_tokens ?? 0),
+            output: reported.output_tokens ?? 0,
+            cached: reported.cache_read_input_tokens ?? 0
+          }
+        : null;
+      return { content: content.text, model: response.model || this.model, usage };
     } catch (error) {
       if (error instanceof Anthropic.APIError) {
         const retryable = error.status === 429 || error.status === 500;
@@ -69,18 +90,6 @@ export class ClaudeProvider implements ILLMProvider {
         throw new ProviderError('claude', error.message, error.status);
       }
       throw error;
-    }
-  }
-
-  estimateCost(inputTokens: number, outputTokens: number): number {
-    const modelType = this.model.includes('haiku') ? 'haiku' : 'sonnet';
-
-    if (modelType === 'haiku') {
-      return (inputTokens * LIMITES_COSTO.CLAUDE_HAIKU_INPUT) +
-             (outputTokens * LIMITES_COSTO.CLAUDE_HAIKU_OUTPUT);
-    } else {
-      return (inputTokens * LIMITES_COSTO.CLAUDE_SONNET_INPUT) +
-             (outputTokens * LIMITES_COSTO.CLAUDE_SONNET_OUTPUT);
     }
   }
 }

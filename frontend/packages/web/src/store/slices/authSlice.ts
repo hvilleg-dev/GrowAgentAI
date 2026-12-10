@@ -4,6 +4,8 @@ import { apiClient } from '@/services/apiClient'
 import type { User, AuthResponse } from '@/types'
 import { resetSessions } from './sessionsSlice'
 import { resetChat } from './chatSlice'
+import { clearStoredSessionCrisis } from '@/utils/safetyState'
+import { ageErrorKeyFromCode } from '@/config/ageGate'
 
 interface AuthState {
   token: string | null
@@ -55,7 +57,7 @@ export const login = createAsyncThunk(
 export const register = createAsyncThunk(
   'auth/register',
   async (
-    { email, password, name }: { email: string; password: string; name: string },
+    { email, password, name, edad, parentalConsent, pais }: { email: string; password: string; name: string; edad: number; parentalConsent?: boolean; pais?: string },
     { rejectWithValue },
   ) => {
     try {
@@ -63,6 +65,11 @@ export const register = createAsyncThunk(
         email,
         password,
         name,
+        edad,
+        // Only for 16 and 17: the statement that their parents or guardians authorize the use.
+        ...(parentalConsent ? { parentalConsent: true } : {}),
+        // Optional: only sent when the person chose a country (used to pick help resources).
+        ...(pais ? { pais } : {}),
       })
       if (response.data.token) {
         localStorage.setItem('token', response.data.token)
@@ -70,7 +77,10 @@ export const register = createAsyncThunk(
       localStorage.setItem('user', JSON.stringify(response.data.user))
       return response.data
     } catch (error: any) {
-      const errorMsg = error.response?.data?.error ||
+      // An age problem is reported by its code, so the form can show it in the person's language.
+      const code = error.response?.data?.code
+      const errorMsg = (ageErrorKeyFromCode(code) ? code : undefined) ||
+                       error.response?.data?.error ||
                        error.response?.data?.message ||
                        'Registration failed'
       return rejectWithValue(errorMsg)
@@ -142,6 +152,9 @@ const authSlice = createSlice({
         key => key.startsWith('messages_pending_') || key.startsWith('messages_')
       )
       messageQueueKeys.forEach(key => localStorage.removeItem(key))
+
+      // 5b. Clear the per-session safety state kept for the tab
+      clearStoredSessionCrisis()
 
       // 6. Clear session state localStorage
       const sessionKeys = Object.keys(localStorage).filter(key => key.startsWith('session_'))

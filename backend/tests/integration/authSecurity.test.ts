@@ -46,7 +46,7 @@ describe('Account security', () => {
     it('rejects absurdly long passwords instead of hashing them', async () => {
       const res = await request(app)
         .post('/api/auth/register')
-        .send({ nombre: 'Long', email: 'long@test.local', password: 'x'.repeat(5000) });
+        .send({ nombre: 'Long', email: 'long@test.local', password: 'x'.repeat(5000), edad: 30 });
       expect(res.status).toBe(400);
     });
   });
@@ -176,7 +176,7 @@ describe('Account security', () => {
 
       const [row] = await AppDataSource.query('SELECT idioma, tema, edad FROM usuarios WHERE id = $1', [victim.id]);
       expect(row.idioma).toBe('es');
-      expect(row.edad).toBeNull();
+      expect(row.edad).toBe(30); // the age it registered with, not the 99 the attacker sent
     });
 
     it("answer 404 for someone else's profile, as if it did not exist", async () => {
@@ -224,7 +224,7 @@ describe('Account security', () => {
         request(app)
           .post('/api/auth/register')
           .set('X-Forwarded-For', '203.0.113.30')
-          .send({ nombre: `Bulk ${i}`, email: `bulk${i}@test.local`, password: 'bulk-password' });
+          .send({ nombre: `Bulk ${i}`, email: `bulk${i}@test.local`, password: 'bulk-password', edad: 30 });
 
       for (let i = 0; i < 20; i++) {
         expect((await register(i)).status).toBe(201);

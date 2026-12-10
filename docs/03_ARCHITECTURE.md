@@ -1,347 +1,105 @@
 # GrowAgentAI - Architecture
 
-System design and technical architecture.
+How the system is put together today. Everything here can be checked in the code; see the linked files.
 
 ## System Overview
 
 ```
-┌─────────────────────────────────────────────────────────┐
-│                    CLIENT LAYER                         │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐  │
-│  │   Web App    │  │  Desktop     │  │   Mobile     │  │
-│  │  (React)     │  │  (Electron)  │  │  (React Native)│  │
-│  └──────────────┘  └──────────────┘  └──────────────┘  │
-└────────────────────────────────────────────────────────┬┘
-                            ↓ HTTPS/WSS
-┌────────────────────────────────────────────────────────┬┘
-│                    API GATEWAY                         │
-│                  (Express Router)                      │
-└────────────────────────────────────────────────────────┬┘
-                            ↓
-┌────────────────────────────────────────────────────────┬┘
-│                   APPLICATION LAYER                   │
-│  ┌──────────────────────────────────────────────────┐  │
-│  │         GrowAgentAI Backend (Node.js)            │  │
-│  │                                                  │  │
-│  │  ┌────────────┐  ┌────────────┐  ┌──────────┐  │  │
-│  │  │ Coaching   │  │  Goal      │  │ Analytics│  │  │
-│  │  │ Service    │  │  Tracking  │  │ Engine   │  │  │
-│  │  └────────────┘  └────────────┘  └──────────┘  │  │
-│  │                                                  │  │
-│  │  ┌────────────┐  ┌────────────┐  ┌──────────┐  │  │
-│  │  │   Auth     │  │  RAG       │  │ Webhooks │  │  │
-│  │  │  Service   │  │  Engine    │  │          │  │  │
-│  │  └────────────┘  └────────────┘  └──────────┘  │  │
-│  └──────────────────────────────────────────────────┘  │
-└────────────────────────────────────────────────────────┬┘
-                            ↓
-┌────────────────────────────────────────────────────────┬┘
-│                    DATA LAYER                          │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────┐   │
-│  │  PostgreSQL  │  │    Redis     │  │  S3      │   │
-│  │  / Oracle    │  │   Cache      │  │ Storage  │   │
-│  └──────────────┘  └──────────────┘  └──────────┘   │
-└────────────────────────────────────────────────────────┬┘
-                            ↓
-┌────────────────────────────────────────────────────────┬┘
-│                 EXTERNAL SERVICES                      │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────┐   │
-│  │  Claude AI   │  │ OpenAI       │  │ Sentry   │   │
-│  │  (Anthropic) │  │ Embeddings   │  │Monitoring│   │
-│  └──────────────┘  └──────────────┘  └──────────┘   │
-└────────────────────────────────────────────────────────┘
+ Browser (React app, Vercel)        Desktop app (Electron, same UI)
+              \                         /
+               \  HTTPS               /
+                v                    v
+        ┌─────────────────────────────────┐
+        │ Caddy (reverse proxy, HTTPS)    │   outside this repo, see deploy/
+        └───────────────┬─────────────────┘
+                        │ http://localhost:3000
+        ┌───────────────v─────────────────┐
+        │ Backend: Node.js + Express      │   systemd user unit, compiled build
+        │  middleware → routes → controllers → services
+        └───┬───────────┬──────────┬──────┘
+            │           │          │
+   PostgreSQL 18    OpenAI API   Sentry (optional)
+   + pgvector       (chat and
+   (Neon)           embeddings)
+                    Anthropic API (optional)
 ```
 
-## Core Components
+## Components
 
-### Frontend Layer
+### Frontend (`frontend/packages/web`)
+React 18 + Vite + TailwindCSS. State with Redux Toolkit, server data with React Query, HTTP with Axios, i18n with
+i18next (Spanish and English). Deployed by Vercel from `main` (`vite build`). See [05_FRONTEND.md](05_FRONTEND.md).
+An Electron wrapper lives in `frontend/packages/desktop`; there is no mobile application.
 
-#### Web Application (React 18)
-- **Framework:** React 18 + Vite
-- **Styling:** TailwindCSS
-- **State:** Redux + Redux Thunk
-- **API Client:** React Query + Axios
-- **UI Components:** Headless UI, Radix UI
-- **Features:**
-  - Coaching chat interface
-  - Goal overview and GROW context
-  - Five-step session phase indicator (milestone analytics are planned, not implemented)
-  - User settings
+### Backend (`backend/`)
+- **Entrypoint:** `src/app.ts` starts the process (loads `.env`, initializes Sentry and the database, builds the
+  provider router) and calls `createApp()` in `src/createApp.ts`, which builds the Express application. Tests use
+  `createApp()` directly, without listening on a port.
+- **Network:** listens on `localhost:3000` only; Caddy terminates HTTPS and forwards to it.
+- **Middleware (in order):** Helmet, CORS allow-list, a per-IP request budget on `/api`, JSON body parsing; then
+  authentication and a per-user budget on the authenticated areas, and tighter budgets on chat messages.
+  See [04_API_REFERENCE.md](04_API_REFERENCE.md).
+- **Routes:** `src/routes/` (`auth`, `chat`, `sessions`, `goals`, `feedback`) plus the health endpoints.
+- **Controllers:** `ChatController`, `SessionController`, `GoalController`.
+- **Services:**
+  - `ProviderRouter` calls the configured providers in order and falls back to the next one when a call fails
+    (`services/providers/OpenAIProvider.ts`, `ClaudeProvider.ts`; configuration in `config/providers.ts`).
+  - `CrisisDetector` flags crisis language in user messages and the chat answers with escalation messaging.
+  - `CoachingStateParser` reads the private `<GROW_STATE>` marker the model adds to its answers and keeps the
+    five-step phase of the session (it is removed from the text the user sees).
+- **Data access:** TypeORM entities in `src/database/entities`; the schema changes only through migrations in
+  `src/database/migrations`. See [06_DATABASE.md](06_DATABASE.md).
+- **Errors and logs:** `AppError` hierarchy and a central error handler; Winston logging; Sentry when `SENTRY_DSN` is set.
 
-#### Desktop Application (Electron)
-- **Base:** Chromium-based Electron
-- **Bundler:** Webpack/Rollup
-- **Code:** Shared React components with custom desktop UX
-- **Platforms:** Windows, macOS (Linux coming soon)
-- **Features:**
-  - Native menu & shortcuts
-  - Local file storage
-  - Offline-first support
+### Data (PostgreSQL + pgvector)
+One PostgreSQL database (Neon in production). Tables for users, sessions, messages, goals, embeddings,
+crisis alerts, provider costs, system configuration and the knowledge-base chunks used for retrieval.
+There is no cache layer, queue or object storage.
 
-#### Mobile Application (React Native)
-- **Framework:** React Native + Expo
-- **Platforms:** iOS (via TestFlight), Android (Google Play)
-- **Storage:** AsyncStorage + SQLite
-- **Features:**
-  - Push notifications
-  - Biometric auth
-  - Offline coaching
+### External services
+- **OpenAI:** primary and fallback chat models, and embeddings for knowledge retrieval.
+- **Anthropic Claude:** optional; registered only when `ANTHROPIC_API_KEY` and `ANTHROPIC_MODEL` are set.
+- **Sentry:** error reporting, optional (backend `SENTRY_DSN`, frontend `VITE_SENTRY_DSN`).
 
-### Backend Layer
+## Data flow
 
-#### Node.js Backend (Express)
-- **Runtime:** Node.js 18+
-- **Framework:** Express.js
-- **Language:** TypeScript
-- **Port:** 3001 (configurable)
-
-**Core Services:**
-
-1. **Coaching Service**
-   - Processes user input through Claude AI
-   - Five-step coaching phase tracking (with backward-compatible legacy stage values)
-   - Question suggestion engine
-   - Session history management
-
-2. **Goal Tracking Service**
-   - CRUD operations for goals
-   - Milestone tracking
-   - Progress calculation
-   - Commitment management
-
-3. **RAG Engine**
-   - Vector embeddings (OpenAI)
-   - Semantic search across knowledge base
-   - Context retrieval for Claude
-   - Dynamic prompt engineering
-
-4. **Authentication Service**
-   - JWT token generation
-   - OAuth 2.0 integration (Google, GitHub)
-   - Session management
-   - Refresh token handling
-
-5. **Analytics Engine**
-   - Session statistics
-   - Goal completion rates
-   - User engagement metrics
-   - Export to Sentry/DataDog
-
-### Data Layer
-
-#### Primary Database
-**PostgreSQL (default)** or **Oracle Database**
-
-**Prisma ORM** provides:
-- Database-agnostic schema
-- Type-safe queries
-- Automatic migrations
-- Query optimization
-
-**Key Tables:**
-- `users` - User accounts & profiles
-- `sessions` - Chat sessions
-- `goals` - User goals
-- `messages` - Chat messages
-- `knowledge_base_vectors` - Embeddings cache
-
-#### Cache Layer (Redis)
-- Session storage
-- Rate limiting
-- Query caching
-- Real-time notifications
-
-#### File Storage
-- User documents
-- Export files
-- Session transcripts
-- Optional: S3/CloudFront
-
-### Integration Services
-
-#### Claude AI API
-- Conversational responses
-- Coaching logic
-- Dynamic prompt injection
-- Token counting
-
-#### OpenAI Embeddings
-- Knowledge base vectorization
-- Semantic search
-- Context retrieval
-
-#### Monitoring & Analytics
-- **Sentry:** Error tracking
-- **DataDog:** Performance monitoring
-- Custom analytics dashboard
-
-## Data Flow
-
-### User Coaching Session
+### One chat turn (`POST /api/chat`)
 
 ```
-1. User sends message via Web/Desktop/Mobile
-                    ↓
-2. Frontend sends to Backend API (/api/sessions/:id/messages)
-                    ↓
-3. Backend validates user & session
-                    ↓
-4. RAG Engine queries knowledge base (semantic search)
-                    ↓
-5. Backend builds prompt with:
-   - User message
-   - Session context
-   - Relevant knowledge
-   - GROW stage indicator
-                    ↓
-6. Call Claude API with prompt
-                    ↓
-7. Stream response back to frontend
-                    ↓
-8. Save message to database
-                    ↓
-9. Update analytics
-                    ↓
-10. Frontend displays response in chat UI
+1. The web app sends { sessionId, message } with the session token.
+2. The backend authenticates the request, applies the rate limits and loads the user.
+3. It loads the session (it must belong to the user), the linked goal and the earlier messages.
+4. CrisisDetector checks the message; a crisis answer short-circuits the turn.
+5. The user message is saved.
+6. Knowledge retrieval: the message is embedded and the closest chunks are read from knowledge_chunks.
+7. The prompt is built from the system prompt, the five-step phase, the GROW context of the goal,
+   the retrieved chunks and the history.
+8. ProviderRouter calls the primary model, and the fallback model if that call fails.
+9. The <GROW_STATE> marker is parsed; the session phase is updated and logged (no message content).
+10. The answer is saved and returned to the web app.
 ```
 
-### Goal Creation & Tracking
+### Goal creation (`POST /api/goals`)
+The web app posts the goal; the backend validates it, stores it for the authenticated user and returns it.
 
-```
-1. User creates goal via UI
-                    ↓
-2. Frontend POST /api/goals
-                    ↓
-3. Backend validates goal data
-                    ↓
-4. Save to database
-                    ↓
-5. Initialize the goal record (legacy GROW fields remain compatible)
-                    ↓
-6. Return goal with ID
-                    ↓
-7. Frontend refreshes the goal overview
-```
+## Technology decisions
+- **Node.js + Express:** one language across backend and frontend, simple deployment as a single process.
+- **TypeORM + PostgreSQL + pgvector:** relational data and embeddings in one database; migrations make schema
+  changes explicit and reviewable.
+- **Multiple providers behind one router:** a provider outage or a retired model does not stop the service;
+  models are configuration, not code.
+- **systemd + Caddy on a VM, Vercel for the frontend:** low operating cost and few moving parts; the exact flow is
+  in [`deploy/README.md`](../deploy/README.md).
 
-## Technology Decisions
+## Security architecture
+See [SECURITY.md](../SECURITY.md) for the policy and the current status, and [09_SECURITY.md](09_SECURITY.md) for
+practices. In short: HTTPS at the proxy, JWT session tokens (24 h), scrypt password hashing, optional TOTP
+two-factor authentication, rate limiting, Helmet, CORS allow-list and parameterized queries through TypeORM.
 
-### Why Node.js + Express?
-- Fast development cycle
-- Large ecosystem
-- Easy scaling
-- JavaScript across stack
-
-### Why Prisma?
-- Database-agnostic (PostgreSQL, Oracle, MySQL)
-- Type-safe
-- Automated migrations
-- Excellent developer experience
-
-### Why Claude API?
-- Best-in-class reasoning
-- Long context window (100K tokens)
-- Cost-effective
-- Excellent for coaching conversations
-
-### Why PostgreSQL default + Oracle support?
-- PostgreSQL: Free, powerful, perfect for development
-- Oracle: Enterprise support, free tier available
-
-### Why React across platforms?
-- Code reuse (70%+ shared components)
-- Smaller learning curve
-- Faster development
-- React Native maturity
-
-## Deployment Architecture
-
-### Development
-- Docker Compose local stack
-- Hot reload for code changes
-- Full stack in containers
-
-### Staging
-- Cloud VM (AWS/Azure/GCP)
-- Managed PostgreSQL
-- CDN for static assets
-- SSL/TLS termination
-
-### Production
-- Kubernetes cluster (optional)
-- Managed database (RDS, Oracle Cloud)
-- Load balancer
-- CloudFront CDN
-- Backup strategy
-
-## Security Architecture
-
-```
-┌─────────────┐
-│   Client    │
-└─────────────┘
-      ↓ HTTPS/WSS (TLS 1.3)
-┌─────────────┐
-│  API Layer  │ ← CORS validation
-├─────────────┤
-│Auth Middleware│ ← JWT validation
-├─────────────┤
-│Rate Limiter │ ← Token bucket
-├─────────────┤
-│   Routes    │
-├─────────────┤
-│Input Validation│ ← Sanitization
-└─────────────┘
-      ↓ Encrypted connection
-┌─────────────┐
-│  Database   │ ← Connection pooling
-│ Encrypted   │ ← At-rest encryption
-└─────────────┘
-```
-
-## Performance Optimization
-
-### Frontend
-- Code splitting via Vite
-- Lazy loading routes
-- Image optimization
-- Caching strategies
-
-### Backend
-- Query optimization (Prisma select)
-- N+1 query prevention
-- Connection pooling (5 min idle)
-- Response compression (gzip)
-
-### Database
-- Indexed frequently queried fields
-- Pagination for large result sets
-- Archive old sessions
-- Vacuum/maintenance schedule
-
-## Scalability Plan
-
-### Phase 1 (Current)
-- Single Node.js instance
-- Managed PostgreSQL
-- Redis for caching
-
-### Phase 2 (2M+ users)
-- Horizontal scaling (multiple Node instances)
-- Load balancer (AWS ALB)
-- Auto-scaling groups
-
-### Phase 3 (5M+ users)
-- Microservices split
-- Message queue (Bull)
-- Separate read replicas
+## Scaling notes
+The backend keeps some state in process memory (for example, the rate-limit counters), so it is designed to run as a
+single instance. Moving to several instances needs shared storage for that state first.
 
 ## References
-
-- [Database Schema](06_DATABASE.md)
-- [API Reference](04_API_REFERENCE.md)
-- [Frontend Components](05_FRONTEND.md)
-- [Deployment Options](08_DEPLOYMENT.md)
-
----
-
-[Back to Docs](00_START_HERE.md)
+- [Express](https://expressjs.com/), [TypeORM](https://typeorm.io/), [pgvector](https://github.com/pgvector/pgvector)
+- [OpenAI API](https://platform.openai.com/docs), [Anthropic API](https://docs.anthropic.com/)

@@ -1,6 +1,8 @@
 /**
- * Two projects:
+ * Three projects:
  *  - unit:        no database, no network. `npm run test:unit`
+ *  - safety:      emotional-safety phrase corpus and layer tests: no database, no network (a fake
+ *                 classifier stands in for the model). `npm run test:safety`
  *  - integration: real HTTP (supertest) against a real Postgres (pgvector) test
  *                 database. Needs TEST_DATABASE_URL (see tests/setup/testDatabase.ts
  *                 and docker-compose.test.yml). Fails loudly when the database is
@@ -36,6 +38,11 @@ module.exports = {
         '<rootDir>/tests/unit/**/*.test.{ts,js}',
         '<rootDir>/src/**/__tests__/**/*.test.ts'
       ]
+    },
+    {
+      ...baseProject,
+      displayName: 'safety',
+      testMatch: ['<rootDir>/tests/safety/**/*.test.ts']
     },
     {
       ...baseProject,

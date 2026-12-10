@@ -41,41 +41,40 @@ By submitting a PR, you agree to our [CLA.md](CLA.md) terms:
 #### Setup Development Environment
 
 ```bash
-# 1. Fork repository
-git clone https://github.com/[usuario]/growagentai.git
-cd growagentai
+# 1. Fork the repository, then clone your fork
+git clone https://github.com/<your-user>/GrowAgentAI.git
+cd GrowAgentAI
 
 # 2. Create feature branch
 git checkout -b feature/my-feature
 
-# 3. Install dependencies
+# 3. Install backend dependencies and create its .env from the example
+cd backend
 npm install
-
-# 4. Create .env from example
 cp .env.example .env
-# Edit with your settings
+# Edit .env (DATABASE_URL, JWT_SECRET, OPENAI_API_KEY)
 
-# 5. Start development
+# 4. Start the API (http://localhost:3000)
 npm run dev
 ```
+
+The web app, the test database and the remaining commands are covered in
+[docs/01_INSTALLATION.md](docs/01_INSTALLATION.md) and [docs/07_TESTING.md](docs/07_TESTING.md).
 
 #### Development Workflow
 
 ```bash
-# Install dependencies
+# Backend (from backend/)
 npm install
+npm run dev               # dev server with hot reload
+npm test                  # unit and integration tests (integration needs TEST_DATABASE_URL, see docs/07_TESTING.md)
+npm run typecheck         # TypeScript check
+npm run build             # compile to dist/
 
-# Start dev server (hot reload)
-npm run dev
-
-# Run tests
-npm run test
-
-# Check code quality
-npm run lint
-npm run format
-
-# Build for production
+# Web app (from frontend/packages/web)
+npm install
+npm run dev               # http://localhost:5173
+npm test -- --run         # Vitest, single run
 npm run build
 ```
 
@@ -88,16 +87,17 @@ npm run build
 
 **ESLint & Prettier**
 ```bash
-npm run lint      # Check
-npm run lint:fix  # Auto-fix
 npm run format    # Format with Prettier
 ```
+
+ESLint scripts (`npm run lint`) exist in `backend/package.json`, but the repository does not yet include an ESLint
+configuration file.
 
 **Testing Requirements**
 - Unit tests: Jest
 - Integration tests: Supertest
 - E2E tests: Playwright
-- Coverage target: 80%+
+- Coverage: the backend test run enforces minimum thresholds (see [docs/07_TESTING.md](docs/07_TESTING.md))
 
 ```bash
 npm run test              # Run all tests
@@ -209,8 +209,8 @@ How to test these changes:
 
 ## Checklist
 - [ ] Tests pass locally
-- [ ] Coverage is 80%+
-- [ ] Linting passes
+- [ ] Coverage thresholds still pass
+- [ ] `npm run typecheck` passes
 - [ ] No console errors
 - [ ] Documentation updated
 ```
@@ -218,23 +218,23 @@ How to test these changes:
 ## Project Structure
 
 ```
-growagentai/
-├── backend/              # Node.js API
+GrowAgentAI/
+├── backend/                 # Express + TypeORM API
 │  ├── src/
-│  │  ├── controllers/   # Route handlers
-│  │  ├── services/      # Business logic
-│  │  ├── middleware/    # Express middleware
-│  │  ├── utils/         # Helper functions
-│  │  └── server.ts
-│  ├── tests/            # Tests
-│  └── prisma/           # Database
-├── frontend/            # React apps
-│  ├── web/              # Web React app
-│  ├── desktop/          # Electron app
-│  └── mobile/           # React Native
-├── docs/                # Documentation
-├── legal/               # Legal documents
-└── base_conocimientos/  # Knowledge base
+│  │  ├── controllers/      # Route handlers
+│  │  ├── routes/           # Route definitions
+│  │  ├── services/         # Business logic and AI providers
+│  │  ├── middleware/       # Express middleware
+│  │  ├── database/         # Entities and migrations
+│  │  ├── utils/            # Helper functions
+│  │  └── app.ts            # Entry point (createApp.ts builds the Express app)
+│  ├── tests/               # unit/ and integration/
+│  └── base_conocimientos/  # Runtime system-prompt templates
+├── frontend/packages/
+│  ├── web/                 # React web app (Vite)
+│  └── desktop/             # Electron app
+├── deploy/                 # Production deployment files and runbook
+└── docs/                   # Documentation
 ```
 
 ## What We're Looking For
@@ -254,7 +254,7 @@ growagentai/
 
 ### Hard
 - [ ] Architecture changes
-- [ ] New platforms (iOS, Android)
+- [ ] New platforms
 - [ ] Core algorithm improvements
 
 ## Getting Help
