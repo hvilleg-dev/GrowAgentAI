@@ -9,9 +9,11 @@ import { apiClient } from '@/services/apiClient'
 import PasswordInput from '@/components/PasswordInput'
 import CountrySelect from '@/components/CountrySelect'
 import { isSafetyCountry } from '@/config/safetyCountries'
-import { setUser } from '@/store/slices/authSlice'
+import { setUser, logout } from '@/store/slices/authSlice'
 import DisableTwoFactorForm, { type DisableTwoFactorCredentials } from '@/components/DisableTwoFactorForm'
 import { disableTwoFactorErrorKey } from '@/utils/twoFactorErrors'
+import DeleteAccountForm, { type DeleteAccountCredentials } from '@/components/DeleteAccountForm'
+import { accountActionErrorKey } from '@/utils/accountErrors'
 import { ageProblem, ageErrorKeyFromCode, needsParentalConsent, parseAge, MIN_AGE, MAX_AGE } from '@/config/ageGate'
 
 export default function SettingsPage() {
@@ -31,6 +33,11 @@ export default function SettingsPage() {
   const [passwordError, setPasswordError] = useState<string | null>(null)
   const [passwordSuccess, setPasswordSuccess] = useState(false)
   const [showPrivacyPolicy, setShowPrivacyPolicy] = useState(false)
+  const [isExporting, setIsExporting] = useState(false)
+  const [exportError, setExportError] = useState<string | null>(null)
+  const [showDeleteAccount, setShowDeleteAccount] = useState(false)
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false)
+  const [deleteAccountError, setDeleteAccountError] = useState<string | null>(null)
   const [show2FAModal, setShow2FAModal] = useState(false)
   const [twoFactorEnabled, setTwoFactorEnabled] = useState(false)
   const [qrCode, setQrCode] = useState<string | null>(null)
@@ -230,6 +237,42 @@ export default function SettingsPage() {
       setDisable2FAError(t(disableTwoFactorErrorKey(error)))
     } finally {
       setIsDisabling2FA(false)
+    }
+  }
+
+  // Everything the service keeps about the person, as a JSON file.
+  const handleExportData = async () => {
+    try {
+      setIsExporting(true)
+      setExportError(null)
+      const response = await apiClient.get('/api/auth/export', { responseType: 'blob' })
+      const url = URL.createObjectURL(response.data as Blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `growagentai-datos-${new Date().toISOString().slice(0, 10)}.json`
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      URL.revokeObjectURL(url)
+    } catch (error: unknown) {
+      setExportError(t(accountActionErrorKey(error, 'export')))
+    } finally {
+      setIsExporting(false)
+    }
+  }
+
+  // Irreversible: the server checks the password (and the 2FA code), erases everything, and this session ends.
+  const handleDeleteAccount = async ({ currentPassword, code }: DeleteAccountCredentials) => {
+    try {
+      setIsDeletingAccount(true)
+      setDeleteAccountError(null)
+      await apiClient.delete('/api/auth/account', { data: { currentPassword, code } })
+      await dispatch(logout())
+      // A full reload, so nothing of the erased account stays in memory.
+      window.location.assign('/login')
+    } catch (error: unknown) {
+      setDeleteAccountError(t(accountActionErrorKey(error, 'delete')))
+      setIsDeletingAccount(false)
     }
   }
 
@@ -598,6 +641,45 @@ export default function SettingsPage() {
               <p className="font-medium text-gray-900">{t('profile.privacyPolicy')}</p>
               <p className="text-sm text-gray-600">{t('profile.viewPrivacyPractices')}</p>
             </button>
+
+            {/* Download my data */}
+            <button
+              onClick={handleExportData}
+              disabled={isExporting}
+              className="w-full text-left px-4 py-3 rounded-lg bg-gray-50 hover:bg-gray-100 transition disabled:opacity-50 dark:bg-gray-700 dark:hover:bg-gray-600"
+            >
+              <p className="font-medium text-gray-900 dark:text-gray-100">{t('profile.exportData')}</p>
+              <p className="text-sm text-gray-600 dark:text-gray-400">{isExporting ? t('profile.exportingData') : t('profile.exportDataHelp')}</p>
+            </button>
+            {exportError && (
+              <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+                {exportError}
+              </p>
+            )}
+
+            {/* Delete my account */}
+            {showDeleteAccount ? (
+              <div className="px-4 py-3 rounded-lg border border-red-200 dark:border-red-700">
+                <DeleteAccountForm
+                  twoFactorEnabled={twoFactorEnabled}
+                  isSubmitting={isDeletingAccount}
+                  error={deleteAccountError}
+                  onSubmit={handleDeleteAccount}
+                  onCancel={() => {
+                    setShowDeleteAccount(false)
+                    setDeleteAccountError(null)
+                  }}
+                />
+              </div>
+            ) : (
+              <button
+                onClick={() => setShowDeleteAccount(true)}
+                className="w-full text-left px-4 py-3 rounded-lg bg-red-50 hover:bg-red-100 transition dark:bg-red-900/20 dark:hover:bg-red-900/40"
+              >
+                <p className="font-medium text-red-700 dark:text-red-400">{t('profile.deleteAccount')}</p>
+                <p className="text-sm text-red-600 dark:text-red-400">{t('profile.deleteAccountHelp')}</p>
+              </button>
+            )}
           </div>
         </div>
 
