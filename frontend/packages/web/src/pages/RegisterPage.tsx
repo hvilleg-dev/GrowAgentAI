@@ -10,6 +10,7 @@ import { register as registerAction } from '@/store/slices/authSlice'
 import PasswordInputRegister from '@/components/PasswordInputRegister'
 import CountrySelect from '@/components/CountrySelect'
 import { isSafetyCountry } from '@/config/safetyCountries'
+import { ageProblem, ageErrorKeyFromCode, needsParentalConsent, parseAge, type AgeErrorKey } from '@/config/ageGate'
 
 const registerSchema = z
   .object({
@@ -17,6 +18,9 @@ const registerSchema = z
     email: z.string().email('Invalid email address'),
     password: z.string().min(8, 'Password must be at least 8 characters'),
     confirmPassword: z.string(),
+    // Validated in onSubmit (minimum age and, at 16 and 17, the parents' authorization).
+    edad: z.string().optional(),
+    parentalConsent: z.boolean().optional(),
     // Optional: '' means "other / prefer not to say" and nothing is sent.
     pais: z.string().optional(),
   })
@@ -33,6 +37,7 @@ export default function RegisterPage() {
   const { loading, error } = useSelector((state: RootState) => state.auth)
   const { t } = useTranslation()
   const [serverError, setServerError] = useState<string | null>(null)
+  const [ageError, setAgeError] = useState<AgeErrorKey | null>(null)
 
   const {
     register,
@@ -42,23 +47,33 @@ export default function RegisterPage() {
     formState: { errors },
   } = useForm<RegisterFormData>({
     resolver: zodResolver(registerSchema),
-    defaultValues: { pais: '' },
+    defaultValues: { pais: '', edad: '', parentalConsent: false },
   })
+
+  const askParentalConsent = needsParentalConsent(parseAge(watch('edad')))
 
   const onSubmit = async (data: RegisterFormData) => {
     setServerError(null)
+    const problem = ageProblem(data.edad, !!data.parentalConsent)
+    setAgeError(problem)
+    if (problem) return
+    const edad = parseAge(data.edad) as number
     const result = await dispatch(
       registerAction({
         email: data.email,
         password: data.password,
         name: data.name,
+        edad,
+        parentalConsent: needsParentalConsent(edad) ? true : undefined,
         pais: isSafetyCountry(data.pais) ? data.pais : undefined,
       }),
     )
     if (registerAction.fulfilled.match(result)) {
       navigate('/')
     } else {
-      setServerError('Registration failed. Please try again.')
+      const fromServer = ageErrorKeyFromCode(result.payload)
+      if (fromServer) setAgeError(fromServer)
+      else setServerError('Registration failed. Please try again.')
     }
   }
 
@@ -127,6 +142,40 @@ export default function RegisterPage() {
             error={errors.confirmPassword?.message}
             {...register('confirmPassword')}
           />
+
+          {/* Age: the app is for people of 16 or over; at 16 and 17 the parents' authorization is stated */}
+          <div>
+            <label
+              htmlFor="register-age"
+              className="block text-sm sm:text-base font-medium text-gray-700 dark:text-gray-300 mb-2"
+            >
+              {t('age.label')} <span className="text-red-500">*</span>
+            </label>
+            <input
+              id="register-age"
+              {...register('edad')}
+              type="number"
+              inputMode="numeric"
+              placeholder={t('age.placeholder')}
+              className="w-full px-4 py-2 md:py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 text-base md:text-lg dark:bg-gray-700 dark:border-gray-600 dark:text-gray-100"
+            />
+            {askParentalConsent && (
+              <label className="mt-3 flex items-start gap-2 text-sm sm:text-base text-gray-700 dark:text-gray-300">
+                <input
+                  type="checkbox"
+                  data-testid="register-parental-consent"
+                  {...register('parentalConsent')}
+                  className="mt-1 h-4 w-4"
+                />
+                <span>{t('age.parentalConsent')}</span>
+              </label>
+            )}
+            {ageError && (
+              <p role="alert" data-testid="register-age-error" className="text-red-500 dark:text-red-400 text-xs sm:text-sm mt-1">
+                {t(ageError)}
+              </p>
+            )}
+          </div>
 
           {/* Country (optional) */}
           <div>

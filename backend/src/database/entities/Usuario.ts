@@ -39,6 +39,10 @@ export class Usuario {
   @Column({ nullable: true })
   edad?: number;
 
+  /** When a person of 16 or 17 stated that their parents or guardians authorize the use of the app (NULL: no statement). */
+  @Column({ type: 'timestamp', nullable: true })
+  consentimientoParentalEn?: Date | null;
+
   @Column({ length: 20, nullable: true })
   genero?: string;
 

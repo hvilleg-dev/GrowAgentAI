@@ -17,6 +17,7 @@ import {
 import { consumeTwoFactorToken } from '@/utils/twoFactorTokenStore';
 import { createRateLimiter, clientIp } from '@/middleware/rateLimit';
 import { parseCountry } from '@/utils/validators';
+import { checkAge, isParentalConsentGiven, parseAge, MIN_AGE } from '@/config/ageGate';
 import { hashPassword, verifyPassword, burnPasswordCheck, MAX_PASSWORD_LENGTH } from '@/utils/password';
 
 const FIFTEEN_MINUTES = 15 * 60 * 1000;
@@ -108,7 +109,7 @@ export function createAuthRoutes(): Router {
   // Register
   router.post('/register', registerPerIp, async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { nombre, name, email, password, edad, genero, pais } = req.body;
+      const { nombre, name, email, password, edad, genero, pais, parentalConsent } = req.body;
       const fullName = nombre || name;
 
       if (!fullName || typeof email !== 'string' || !email.trim() || !isPasswordInput(password)) {
@@ -128,7 +129,17 @@ export function createAuthRoutes(): Router {
       // Normalize email and password
       const normalizedEmail = email.toLowerCase().trim();
       const normalizedPassword = password.trim();
-      const edadNumber = edad ? (typeof edad === 'string' ? parseInt(edad, 10) : Number(edad)) : undefined;
+
+      // Minimum age and, for 16 and 17, the parents' authorization. Checked before the email lookup and before saving anything.
+      const ageCheck = checkAge(edad);
+      if ('code' in ageCheck) {
+        res.status(400).json({ error: ageCheck.code === 'AGE_BELOW_MINIMUM' ? `Minimum age is ${MIN_AGE}` : 'Invalid field: edad', code: ageCheck.code });
+        return;
+      }
+      if (ageCheck.needsParentalConsent && !isParentalConsentGiven(parentalConsent)) {
+        res.status(400).json({ error: 'Parental authorization is required', code: 'PARENTAL_CONSENT_REQUIRED' });
+        return;
+      }
 
       const existingUser = await usuarioRepo
         .createQueryBuilder('usuario')
@@ -146,7 +157,8 @@ export function createAuthRoutes(): Router {
       usuario.nombre = fullName;
       usuario.email = normalizedEmail;
       usuario.passwordHash = await hashPassword(normalizedPassword);
-      usuario.edad = edadNumber;
+      usuario.edad = ageCheck.age;
+      usuario.consentimientoParentalEn = ageCheck.needsParentalConsent ? new Date() : null;
       usuario.genero = genero || undefined;
       usuario.idioma = 'es';
       usuario.pais = country.country;
@@ -350,7 +362,7 @@ export function createAuthRoutes(): Router {
   // Update profile (new endpoint for coaching profile data)
   router.put('/profile', authMiddleware, async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { userId: claimedUserId, edad, genero, ocupacion, estiloCoaching, pais } = req.body;
+      const { userId: claimedUserId, edad, genero, ocupacion, estiloCoaching, pais, parentalConsent } = req.body;
       const userId = ownUserId(req, res, claimedUserId);
       if (!userId) return;
 
@@ -367,7 +379,22 @@ export function createAuthRoutes(): Router {
         return;
       }
 
-      if (edad !== undefined) usuario.edad = edad;
+      // The age is checked like at registration, but only when it changes: accounts made before the rule keep theirs.
+      if (edad !== undefined && parseAge(edad) !== usuario.edad) {
+        const ageCheck = checkAge(edad);
+        if ('code' in ageCheck) {
+          res.status(400).json({ error: ageCheck.code === 'AGE_BELOW_MINIMUM' ? `Minimum age is ${MIN_AGE}` : 'Invalid field: edad', code: ageCheck.code });
+          return;
+        }
+        if (ageCheck.needsParentalConsent && !usuario.consentimientoParentalEn) {
+          if (!isParentalConsentGiven(parentalConsent)) {
+            res.status(400).json({ error: 'Parental authorization is required', code: 'PARENTAL_CONSENT_REQUIRED' });
+            return;
+          }
+          usuario.consentimientoParentalEn = new Date();
+        }
+        usuario.edad = ageCheck.age;
+      }
       if (genero !== undefined) usuario.genero = genero;
       if (ocupacion !== undefined) usuario.ocupacion = ocupacion;
       if (estiloCoaching !== undefined) usuario.estiloCoaching = estiloCoaching;

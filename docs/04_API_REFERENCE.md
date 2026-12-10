@@ -146,11 +146,17 @@ The user object returned by register, login and verify-2fa is `{ id, name, email
 | `nombre` or `name` | string | required |
 | `email` | string | required, non-empty; stored trimmed and lower-case; unique case-insensitively |
 | `password` | string | required, non-blank, at most 1024 characters; stored as a salted scrypt hash |
-| `edad` | integer | optional |
+| `edad` | integer | **required**, 16 to 120 (a number or a string of digits). Under 16 the account is not created |
+| `parentalConsent` | boolean | required to be exactly `true` when `edad` is 16 or 17: the person states that their parents or guardians authorize the use. Not needed from 18 |
 | `genero` | string | optional |
 
 `201`: `{ "token": "...", "user": { ... } }`. Errors: `400` (`Missing required fields: name, email, password`),
 `409` (`Email already exists`), `429`.
+
+Age errors are `400` with a `code`, checked before the email lookup and before anything is saved: `AGE_INVALID` (missing, not a whole
+number, negative or over 120), `AGE_BELOW_MINIMUM` (under 16) and `PARENTAL_CONSENT_REQUIRED` (16 or 17 without `parentalConsent: true`).
+When the statement is given, the moment is stored in `usuarios.consentimientoParentalEn` (never returned by the API). The age is
+declared by the person: it is a first measure and a record, not a verification.
 
 ### POST /api/auth/login
 
@@ -191,7 +197,10 @@ Errors: `400`, `403`, `404`. `userId` in the body is optional and must be the ca
 
 ### PUT /api/auth/profile
 
-Optional body fields (only those sent are updated): `edad`, `genero`, `ocupacion`, `estiloCoaching`. Column sizes:
+Optional body fields (only those sent are updated): `edad`, `genero`, `ocupacion`, `estiloCoaching`. `edad` follows the same rules as at
+registration, but is only checked when it **differs from the stored age** (accounts created before the rule keep working with theirs):
+an invalid or under-16 age is `400` with `AGE_INVALID` / `AGE_BELOW_MINIMUM`, and changing to 16 or 17 needs `parentalConsent: true`
+(`PARENTAL_CONSENT_REQUIRED`) unless a statement is already recorded. Column sizes:
 `genero` 20, `ocupacion` 100, `estiloCoaching` 50 characters. The coach recognises the styles `supportive`,
 `directive`, `socratic` and `collaborative`; any other value behaves like `supportive`.
 

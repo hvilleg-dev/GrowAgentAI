@@ -24,7 +24,7 @@ Derived from the entities in `backend/src/database/entities/` (PostgreSQL, TypeO
 
 | Table | What it holds | Notes |
 |---|---|---|
-| `usuarios` | Name, email, scrypt password hash, optional age, gender, occupation and coaching style, language and theme preferences, an active flag, whether two-factor authentication is on and its setup data, creation and update timestamps | The table also has `avatar` and `telefonoCoach` columns; no current route fills them. The API cannot change a user's name or email after registration. |
+| `usuarios` | Name, email, scrypt password hash, age (declared, required at registration), when a person of 16 or 17 stated that their parents or guardians authorize the use (`consentimientoParentalEn`), gender, occupation and coaching style, language and theme preferences, an active flag, whether two-factor authentication is on and its setup data, creation and update timestamps | The table also has `avatar` and `telefonoCoach` columns; no current route fills them. The API cannot change a user's name or email after registration. |
 | `sesiones` | Owner, linked goal, current stage, the session objective, status and timestamps, a 45-minute expiry, pause information, and a client-generated device id | Columns for reality, options, will, summary, reflection and action plan exist; the current code only fills the objective. |
 | `mensajes` | **The full text of every user message and every coach reply**, the stage, the provider name, and estimated token counts and cost | This is the most sensitive table. The cost and token figures are rough estimates, not provider invoices. |
 | `goals` | Goal, description, reality, options, will and status, per user | Free text written by the user. |
@@ -73,14 +73,14 @@ agreements of whoever operates the deployment.
   password can be changed, but not the name or email.
 - **Restriction of or objection to processing, opt-out of AI processing.** No mechanism. Coaching cannot work without
   the AI provider.
-- **Consent.** No consent flow, no consent records, no cookie banner (the app sets no cookies).
+- **Consent.** No consent flow and no cookie banner (the app sets no cookies). The only consent record is the statement of a person of 16 or 17 that their parents or guardians authorize the use (see Age verification below).
 - **Legal documents.** No privacy policy, terms of service or cookie policy exist in this repository.
 - **Governance records.** No records of processing activities, data-processing agreement templates, impact
   assessments or breach-notification procedure.
 - **Retention.** No retention schedule or deletion jobs.
 - **Audit logging.** No record of who accessed or changed what.
 - **Encryption at rest in the application.** Not implemented; it relies on the database host.
-- **Age checks.** The age field is optional and there is no age verification or parental-consent mechanism.
+- **Age verification.** The minimum age is 16 and a person of 16 or 17 must state that their parents or guardians authorize the use; both are **self-declared**, enforced by the server at registration and when the age is changed, and the moment of the statement is stored. There is no verification of the age or of the parents' authorization.
 - **Personal-data requests handling.** No process or contact point for them. The email addresses shown in the
   repository (for example `security@growagentai.com` in SECURITY.md) are placeholders.
 
@@ -113,7 +113,7 @@ A neutral starting checklist. None of it is done in this repository, it is not e
 - [ ] Assess the risks of the processing (for example with a data-protection impact assessment where required).
 - [ ] Define how you will detect and handle a personal-data breach, including who notifies whom and within what time.
   Note that there is no audit log today.
-- [ ] Decide on age requirements and what happens when a minor signs up.
+- [ ] Confirm with a lawyer that the age rule (minimum 16, self-declared parental authorization at 16 and 17) meets the law of each country you serve, and decide whether a stronger verification is needed.
 - [ ] Define a protocol for users in distress for your locale (emergency resources, human escalation), since the
   built-in keyword check does not provide one.
 - [ ] Review the security measures against your own requirements ([Security notes](09_SECURITY.md)) and consider an

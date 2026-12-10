@@ -99,13 +99,13 @@ export interface RegisteredUser {
 }
 
 /** Registers a user through the public API and returns its credentials and JWT. */
-export async function registerUser(app: Express, overrides: Partial<{ nombre: string; email: string; password: string }> = {}): Promise<RegisteredUser> {
+export async function registerUser(app: Express, overrides: Partial<{ nombre: string; email: string; password: string; edad: number }> = {}): Promise<RegisteredUser> {
   counter += 1;
   const email = overrides.email ?? `user${counter}-${Date.now()}@test.local`;
   const password = overrides.password ?? 'correct-horse-battery';
   const res = await request(app)
     .post('/api/auth/register')
-    .send({ nombre: overrides.nombre ?? `User ${counter}`, email, password });
+    .send({ nombre: overrides.nombre ?? `User ${counter}`, email, password, edad: overrides.edad ?? 30 });
   if (res.status !== 201) {
     throw new Error(`registerUser failed: ${res.status} ${JSON.stringify(res.body)}`);
   }

@@ -5,6 +5,7 @@ import { AddCrisisSafetyColumns1796841064880 } from '@/database/migrations/17968
 import { AddKnowledgeChunkContentHash1796842809967 } from '@/database/migrations/1796842809967-AddKnowledgeChunkContentHash';
 import { AddCostAccountingColumns1796849448363 } from '@/database/migrations/1796849448363-AddCostAccountingColumns';
 import { DetachCostsFromDeletedSessions1796853000000 } from '@/database/migrations/1796853000000-DetachCostsFromDeletedSessions';
+import { AddParentalConsentToUsers1796857000000 } from '@/database/migrations/1796857000000-AddParentalConsentToUsers';
 import { getTestDatabaseUrl } from '../setup/testDatabase';
 
 const ENTITY_TABLES = [
@@ -56,7 +57,11 @@ const appliedMigrations = async (): Promise<string[]> =>
   (await AppDataSource.query('SELECT name FROM migraciones_typeorm ORDER BY id')).map((row: { name: string }) => row.name);
 
 /** Migrations whose timestamp is later than the Progress Engine ones: they are applied after them. */
-const AFTER_PROGRESS = ['AddCostAccountingColumns1796849448363', 'DetachCostsFromDeletedSessions1796853000000'];
+const AFTER_PROGRESS = [
+  'AddCostAccountingColumns1796849448363',
+  'DetachCostsFromDeletedSessions1796853000000',
+  'AddParentalConsentToUsers1796857000000'
+];
 /** How many migrations have to be reverted to take the schema back to the state before the Progress Engine. */
 const REVERT_TO_BEFORE_PROGRESS = PROGRESS_MIGRATIONS.length + AFTER_PROGRESS.length;
 
@@ -263,6 +268,34 @@ describe('Database migrations', () => {
         await AppDataSource.query('DELETE FROM costes_por_proveedor WHERE "sesionId" = $1 OR "sesionId" IS NULL', [ids.sessionId ?? null]);
         await AppDataSource.query('DELETE FROM sesiones WHERE id = $1', [ids.sessionId ?? null]);
         await AppDataSource.query('DELETE FROM usuarios WHERE id = $1', [ids.userId ?? null]);
+        await runner.release();
+      }
+    });
+  });
+
+  describe('AddParentalConsentToUsers (when a 16 or 17 year old stated their parents authorize the use)', () => {
+    const consentColumn = async () =>
+      AppDataSource.query(
+        `SELECT data_type, is_nullable FROM information_schema.columns WHERE table_name = 'usuarios' AND column_name = 'consentimientoParentalEn'`
+      );
+
+    it('adds usuarios.consentimientoParentalEn as a nullable timestamp', async () => {
+      expect(await consentColumn()).toEqual([{ data_type: 'timestamp without time zone', is_nullable: 'YES' }]);
+    });
+
+    it('has a working down, and up restores the exact schema the entities describe', async () => {
+      const runner = AppDataSource.createQueryRunner();
+      try {
+        await new AddParentalConsentToUsers1796857000000().down(runner);
+        expect(await consentColumn()).toEqual([]);
+
+        await new AddParentalConsentToUsers1796857000000().up(runner);
+        expect(await consentColumn()).toHaveLength(1);
+        expect((await AppDataSource.driver.createSchemaBuilder().log()).upQueries).toHaveLength(0);
+
+        await new AddParentalConsentToUsers1796857000000().up(runner); // running it again is harmless
+        expect(await consentColumn()).toHaveLength(1);
+      } finally {
         await runner.release();
       }
     });

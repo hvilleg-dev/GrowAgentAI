@@ -312,5 +312,13 @@
       "ES": "Spain",
       "US": "United States"
     }
+  },
+  "age": {
+    "label": "Age",
+    "placeholder": "Enter your age",
+    "invalid": "Enter a valid age.",
+    "belowMinimum": "GrowAgentAI is for people aged 16 or over, so we cannot create your account.",
+    "parentalConsent": "My parents or guardians know I will use GrowAgentAI and authorize it.",
+    "parentalConsentRequired": "At 16 or 17 we need you to confirm that your parents or guardians authorize it. Tick the box to continue."
   }
 }
