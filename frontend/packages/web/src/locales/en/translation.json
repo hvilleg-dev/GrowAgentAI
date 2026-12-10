@@ -148,7 +148,7 @@
     "usePoint4": "We do not sell your data or use it for advertising.",
     "usePoint5": "Under the providers' current terms, they do not use data sent through their API to train their models; neither do we train models with it.",
     "section4Title": "4. Who can see your conversations",
-    "section4Text": "Under the service's rules, nobody around you (family, partner, friends) sees your conversations without your consent. But it is not an absolute secret: the service stores them, and someone with access to your account or your device could see them. Whoever administers the system could access the data for maintenance, errors or security, but does not review it routinely, and there is no human review of the alerts. If a conversation points to a serious risk to your life, the coach cannot call or notify anyone: it will show you help lines and encourage you to talk to someone you trust.",
+    "section4Text": "Under the service's rules, nobody around you (family, partner, friends) sees your conversations without your consent. Conversations are stored in your account. Whoever administers the system only accesses the data for maintenance, errors or security; it is not reviewed routinely and there is no human review of the alerts. If a conversation points to a serious risk to your life, the coach will show you help lines and encourage you to talk to someone you trust; it cannot contact anyone for you.",
     "section5Title": "5. Your rights",
     "section5Text": "You can download all your data and delete your account from this screen (Privacy & Security). Deleting the account erases your conversations, goals and alerts and cannot be undone. The service's backups may keep your data for a limited time.",
     "section6Title": "6. Minimum age",
