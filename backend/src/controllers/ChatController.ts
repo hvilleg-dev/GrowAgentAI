@@ -8,6 +8,7 @@ import { AppDataSource } from '@/database/db';
 import { Mensaje, Usuario, Goal, Sesion, AlertaCrisis, CostePorProveedor } from '@/database/entities';
 import { NotFoundError } from '@/errors/AppError';
 import { getSystemPrompt } from '@/utils/knowledgeBase';
+import { faithIsOpen } from '@/config/faithGate';
 import { buildRagQuery, createKnowledgeRetriever, formatKnowledgeContext, type KnowledgeRetriever } from '@/utils/knowledgeSearch';
 import { resolveUserId, findOwnedSession } from '@/utils/ownership';
 import { MAX_CHAT_MESSAGE_LENGTH } from '@/utils/validators';
@@ -158,8 +159,8 @@ Estado: ${goal.status}
           ? 'warm, empathetic, encouraging — celebrate progress, normalize difficulty'
           : 'cálido, empático y motivador — celebra avances, normaliza la dificultad',
         directive: usuario.idioma === 'en'
-          ? 'direct, action-oriented — give clear steps, challenge complacency'
-          : 'directo y orientado a la acción — pasos claros, desafía la complacencia',
+          ? 'clear and firm about the process — keep the steps visible and name what you notice with respect; the content and every decision stay with the person, and you offer no advice they did not ask for'
+          : 'claro y firme con el proceso — mantén visibles los pasos y señala con respeto lo que observas; el contenido y las decisiones son siempre de la persona, y no das consejos que no pidió',
         socratic: usuario.idioma === 'en'
           ? 'Socratic — guide with questions, never give solutions directly'
           : 'socrático — guía con preguntas, nunca des soluciones directamente',
@@ -178,12 +179,15 @@ Estado: ${goal.status}
 
       // Knowledge base: fragments close to what the person says, the goal and the step of the process. Not while the
       // person is in distress: the corpus holds probing questions that do not belong in a supportive turn.
+      // Faith fragments are only available when the person has spoken about faith (config/faithGate.ts).
+      const allowFaith = faithIsOpen([...priorMessages.filter(m => m.rol === 'usuario').map(m => m.contenido), message]);
       let knowledgeContext = '';
       let ragTrace: Array<{ id: string; archivo: string; seccion: string; similarity: number }> = [];
       if (this.knowledge.config.enabled && !needsSupportiveTone) {
         const relevantChunks = await this.knowledge.search(
           buildRagQuery({ message, phase: currentPhase, goal: goalTitle, idioma: usuario.idioma }),
-          usuario.idioma || 'es'
+          usuario.idioma || 'es',
+          { allowFaith }
         );
         knowledgeContext = formatKnowledgeContext(relevantChunks, usuario.idioma, this.knowledge.config.chunkMaxChars);
         ragTrace = relevantChunks.map(chunk => ({

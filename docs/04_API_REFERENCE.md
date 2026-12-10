@@ -193,7 +193,9 @@ Errors: `400`, `403`, `404`. `userId` in the body is optional and must be the ca
 
 Optional body fields (only those sent are updated): `edad`, `genero`, `ocupacion`, `estiloCoaching`. Column sizes:
 `genero` 20, `ocupacion` 100, `estiloCoaching` 50 characters. The coach recognises the styles `supportive`,
-`directive`, `socratic` and `collaborative`; any other value behaves like `supportive`.
+`directive`, `socratic` and `collaborative`; any other value behaves like `supportive`. `directive` means clear and firm
+about the *process* (steps kept visible, what the coach notices is named with respect); the content and every decision stay
+with the person and the coach gives no advice they did not ask for.
 
 `200`: `{ "message": "Profile updated", "user": { id, nombre, email, edad, genero, ocupacion, estiloCoaching, idioma, tema } }`.
 Errors: `403`, `404`.
