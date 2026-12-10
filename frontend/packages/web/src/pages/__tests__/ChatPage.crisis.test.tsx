@@ -93,7 +93,8 @@ describe('ChatPage emotional-safety display', () => {
     expect(block.getAttribute('role')).toBe('alert')
     expect(block.querySelector('a[href="tel:106"]')).not.toBeNull()
     expect(screen.queryByTestId('safety-risk-card')).toBeNull()
-    expect(screen.getByText('crisis.criticalRisk')).toBeTruthy() // the indicator in the header
+    // The risk level is never printed for the person: no "critical risk" label in the header or the bubbles.
+    expect(screen.queryByText('crisis.criticalRisk')).toBeNull()
   })
 
   it('shows the help card for RISK, not the emergency block', async () => {
@@ -103,6 +104,7 @@ describe('ChatPage emotional-safety display', () => {
 
     expect(await screen.findByTestId('safety-risk-card')).toBeTruthy()
     expect(screen.queryByTestId('safety-emergency-block')).toBeNull()
+    expect(screen.queryByText('crisis.highRisk')).toBeNull() // no "high risk" label for the person
   })
 
   it('still shows guidance for a blocking level when the resources are not at hand', async () => {
@@ -123,11 +125,11 @@ describe('ChatPage emotional-safety display', () => {
     expect(screen.queryByTestId('safety-risk-card')).toBeNull()
   })
 
-  it('shows only the indicator for distress (medio), and nothing for "ninguno"', async () => {
+  it('shows no risk label for distress (medio) or "ninguno"', async () => {
     chat.crisisLevel = 'medio'
     const { unmount } = renderPage()
     await screen.findByPlaceholderText('chat.typeMessage')
-    expect(screen.getByText('crisis.mediumRisk')).toBeTruthy()
+    expect(screen.queryByText('crisis.mediumRisk')).toBeNull()
     unmount()
 
     chat.crisisLevel = 'ninguno'

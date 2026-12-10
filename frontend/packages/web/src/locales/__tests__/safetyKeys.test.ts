@@ -44,12 +44,9 @@ describe('country names', () => {
     expect(Object.keys(names).sort()).toEqual([...SAFETY_COUNTRIES].sort())
   })
 
-  it('the crisis level labels exist in both languages', () => {
+  it('has no risk level labels: the level is never shown to the person', () => {
     for (const translation of [es, en]) {
-      const crisis = (translation as unknown as { crisis: Record<string, string> }).crisis
-      for (const key of ['lowRisk', 'mediumRisk', 'highRisk', 'criticalRisk', 'noRisk']) {
-        expect(typeof crisis[key]).toBe('string')
-      }
+      expect((translation as unknown as Record<string, unknown>).crisis).toBeUndefined()
     }
   })
 })

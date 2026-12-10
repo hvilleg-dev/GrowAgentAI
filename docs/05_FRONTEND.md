@@ -21,7 +21,7 @@ frontend/packages/web/
     ├── main.tsx, App.tsx     # entry point and routes
     ├── pages/                # ChatPage, GoalsPage, LoginPage, RegisterPage, SettingsPage,
     │                         # InstructionsPage, NotFoundPage
-    ├── components/           # shared UI (MessageBubble, CrisisIndicator, TwoFactorModal, ...)
+    ├── components/           # shared UI (MessageBubble, TwoFactorModal, ...)
     │   ├── chat/             # ChatSendError, MessageLengthCounter
     │   ├── goals/            # GoalForm, GoalsList, GrowCard
     │   └── layout/           # Header, MainLayout, Sidebar

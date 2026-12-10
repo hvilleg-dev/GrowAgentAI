@@ -215,13 +215,6 @@
     "instructionsLabel": "📖 Instrucciones",
     "instructions": "Instrucciones"
   },
-  "crisis": {
-    "lowRisk": "Riesgo Bajo",
-    "mediumRisk": "Riesgo Medio",
-    "highRisk": "Riesgo Alto",
-    "criticalRisk": "Riesgo Crítico",
-    "noRisk": "Sin riesgo"
-  },
   "instructions": {
     "title": "Instrucciones",
     "howToUse": "Cómo usar esta aplicación",
@@ -296,7 +289,7 @@
       "body": "Si estás en peligro inmediato, llama ahora a emergencias o pide a alguien cercano que esté contigo."
     },
     "risk": {
-      "title": "No tienes que pasar por esto solo/a",
+      "title": "No tienes que pasar por esto sin apoyo",
       "body": "Hay personas preparadas para escucharte ahora mismo. Puedes contactarlas gratis y de forma confidencial."
     },
     "emergencyHeading": "Emergencias",
