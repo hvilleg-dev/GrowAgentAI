@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto';
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import logger from '@/utils/logger';
+import { userStillExists } from '@/middleware/userExists';
 
 export interface AuthRequest extends Request {
   userId?: string;
@@ -138,12 +139,31 @@ export function authMiddleware(req: AuthRequest, res: Response, next: NextFuncti
 
     try {
       const decoded = verifyToken(token);
-      req.userId = decoded.userId;
-      req.user = {
-        id: decoded.userId,
-        email: decoded.email
-      };
-      next();
+      // A valid signature is not enough: the account may have been deleted since the token was issued.
+      void userStillExists(decoded.userId).then(
+        exists => {
+          if (!exists) {
+            res.status(401).json({
+              error: 'This account no longer exists',
+              code: 'USER_NOT_FOUND'
+            });
+            return;
+          }
+          req.userId = decoded.userId;
+          req.user = {
+            id: decoded.userId,
+            email: decoded.email
+          };
+          next();
+        },
+        (error: unknown) => {
+          logger.error('Auth middleware could not check the account:', error);
+          res.status(500).json({
+            error: 'Authentication error',
+            code: 'AUTH_ERROR'
+          });
+        }
+      );
     } catch (error) {
       if (error instanceof jwt.TokenExpiredError) {
         res.status(401).json({

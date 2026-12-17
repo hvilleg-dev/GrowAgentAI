@@ -1,5 +1,6 @@
 import type { EntityManager } from 'typeorm';
 import { AppDataSource } from '@/database/db';
+import { forgetUser } from '@/middleware/userExists';
 
 /**
  * Everything the service keeps about one person, and the way to erase it.
@@ -79,7 +80,7 @@ export async function exportAccountData(userId: string): Promise<AccountExport> 
  * Returns false when the account does not exist.
  */
 export async function deleteAccount(userId: string): Promise<boolean> {
-  return AppDataSource.transaction(async manager => {
+  const removed = await AppDataSource.transaction(async manager => {
     const ownSessions = 'SELECT id FROM sesiones WHERE "usuarioId" = $1';
     // Embeddings point at messages with no delete rule, so they go first.
     await manager.query(`DELETE FROM incrustaciones WHERE "mensajeId" IN (SELECT id FROM mensajes WHERE "sesionId" IN (${ownSessions}))`, [userId]);
@@ -93,4 +94,6 @@ export async function deleteAccount(userId: string): Promise<boolean> {
     const deleted: unknown[] = await manager.query('DELETE FROM usuarios WHERE id = $1 RETURNING id', [userId]);
     return deleted.length > 0;
   });
+  forgetUser(userId);
+  return removed;
 }
