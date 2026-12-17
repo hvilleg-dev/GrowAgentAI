@@ -148,6 +148,18 @@ describe('BudgetService', () => {
     expect(reads).toHaveLength(2);
   });
 
+  it('does not double count the safety classifier once its calls are stored, and keeps them across a read', async () => {
+    stored = 10;
+    const budget = make(100, 60_000);
+    await budget.status();
+    budget.record(event(2, 'classifier'));
+    expect((await budget.status()).spentUsd).toBe(12);
+
+    stored = 12; // persisted as a cost row, so the next read includes it
+    now = new Date('2026-12-10T10:02:00Z');
+    expect((await budget.status()).spentUsd).toBe(12);
+  });
+
   it('reads from the first day of the month (UTC) and starts again in a new month', async () => {
     stored = 100;
     const budget = make();
