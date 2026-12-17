@@ -16,6 +16,8 @@ import logger from '@/utils/logger';
  */
 export function buildProviderConfigs(env: NodeJS.ProcessEnv = process.env): ProviderConfig[] {
   const maxCompletionTokens = Number(env.OPENAI_MAX_COMPLETION_TOKENS) || 2048;
+  // OPENAI_PROMPT_CACHE=explicit marks the stable system prompt for caching (see OpenAIProvider). Anything else: off.
+  const promptCache = env.OPENAI_PROMPT_CACHE === 'explicit' ? ('explicit' as const) : undefined;
 
   const providers: ProviderConfig[] = [
     {
@@ -24,7 +26,8 @@ export function buildProviderConfigs(env: NodeJS.ProcessEnv = process.env): Prov
       apiKey: env.OPENAI_API_KEY || '',
       model: env.LLM_MODEL_CHAT || env.OPENAI_MODEL || 'gpt-6-luna',
       reasoningEffort: env.LLM_REASONING_EFFORT_CHAT || env.OPENAI_REASONING_EFFORT || 'none',
-      maxCompletionTokens
+      maxCompletionTokens,
+      promptCache
     }
   ];
 
@@ -37,7 +40,8 @@ export function buildProviderConfigs(env: NodeJS.ProcessEnv = process.env): Prov
       apiKey: env.OPENAI_API_KEY || '',
       model: openaiFallbackModel,
       reasoningEffort: env.OPENAI_FALLBACK_REASONING_EFFORT || 'none',
-      maxCompletionTokens
+      maxCompletionTokens,
+      promptCache
     });
   }
 

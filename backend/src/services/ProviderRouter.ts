@@ -92,7 +92,8 @@ export class ProviderRouter {
       if (providerConfig.provider === 'openai') {
         return new OpenAIProvider(providerConfig.apiKey, providerConfig.model, {
           reasoningEffort: providerConfig.reasoningEffort,
-          maxCompletionTokens: providerConfig.maxCompletionTokens
+          maxCompletionTokens: providerConfig.maxCompletionTokens,
+          promptCache: providerConfig.promptCache
         });
       }
     } catch (error) {

@@ -164,6 +164,7 @@ Backend (`backend/.env`; the template is [`backend/.env.example`](../backend/.en
 | `OPENAI_MODEL` | `gpt-6-luna` | Primary chat model |
 | `OPENAI_REASONING_EFFORT` | `none` | Reasoning effort for the primary model |
 | `OPENAI_MAX_COMPLETION_TOKENS` | `2048` | Maximum tokens per reply |
+| `OPENAI_PROMPT_CACHE` | unset (off) | `explicit` sends the coach's fixed system prompt as a cache breakpoint, so the API reuses it on every turn instead of re-reading about 4,000 tokens. Any other value leaves it off |
 | `OPENAI_FALLBACK_MODEL` | `gpt-6.1-terra` | Second OpenAI model (about 10 times the primary price per token), tried only when the primary fails. An empty value disables it |
 | `OPENAI_FALLBACK_REASONING_EFFORT` | `none` | Reasoning effort for the fallback model |
 | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | none | Optional. Anthropic is used only when **both** are set |
