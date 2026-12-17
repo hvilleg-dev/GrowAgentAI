@@ -173,7 +173,7 @@ See [Troubleshooting Guide](12_TROUBLESHOOTING.md).
 ### Database connection failed
 1. Check the database is running and `DATABASE_URL` in `backend/.env` is correct
 2. The database must have the pgvector extension
-3. A hosted database that requires TLS needs it in the connection string (for example `?sslmode=require`) or `DB_SSL=true`
+3. A hosted database that requires TLS needs it in the connection string (for example `?sslmode=verify-full`); `DB_SSL=true` also encrypts but does not verify the server's certificate
 4. Pending migrations are applied at startup; to check or apply them by hand, run `npm run migrate:status` and `npm run migrate` from `backend/` (take a database backup first when the database holds real data)
 
 ### Chat returns errors

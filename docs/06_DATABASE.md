@@ -28,7 +28,7 @@ The backend reads these variables from its environment (`backend/.env` in the us
 | Variable | Used by | Meaning |
 |---|---|---|
 | `DATABASE_URL` | backend, `npm run migrate*` | PostgreSQL connection string, for example `postgresql://user:password@localhost:5432/growagentai`. Required: `npm run migrate*` stops if it is not set. |
-| `DB_SSL` | backend, `npm run migrate*` | `true` turns on SSL for the connection (set in `db.ts`). Any other value, or unset, leaves it off. Set it when the server requires an encrypted connection. |
+| `DB_SSL` | backend, `npm run migrate*` | `true` turns on SSL for the connection (set in `db.ts`) **without checking the server's certificate** (`rejectUnauthorized: false`): the traffic is encrypted but the server's identity is not verified. Leave it unset and put `sslmode=verify-full` in `DATABASE_URL` instead, which encrypts and verifies the certificate (Neon recommends it). |
 | `DB_RUN_MIGRATIONS` | backend startup | `false` connects without applying migrations. Any other value, or unset, applies pending migrations at startup. |
 | `TEST_DATABASE_URL` | integration tests only | Disposable test database (see [Test database](#test-database)). The tests never read `DATABASE_URL`. |
 

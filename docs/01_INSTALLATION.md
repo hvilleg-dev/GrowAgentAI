@@ -31,7 +31,7 @@ hand: the schema is created by migrations (see [Migrations](#migrations)).
 ### Option A: Neon
 
 Create a project at [neon.tech](https://neon.tech) and copy its connection string. It looks like
-`postgresql://USER:PASSWORD@HOST/DBNAME?sslmode=require`; use it as `DATABASE_URL` exactly as Neon gives it.
+`postgresql://USER:PASSWORD@HOST/DBNAME?sslmode=require`; use it as `DATABASE_URL`, changing `sslmode=require` to `sslmode=verify-full` so the server's certificate is verified (Neon recommends it).
 
 ### Option B: local PostgreSQL
 

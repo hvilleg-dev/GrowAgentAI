@@ -69,8 +69,8 @@ psql "$DATABASE_URL" -c "SELECT 1;"         # does the URL in your environment w
 ```
 
 Start PostgreSQL, or correct `DATABASE_URL` in `backend/.env`. For a hosted database such as Neon, use the
-connection string exactly as the provider gives it; it includes `sslmode=require`, which hosted databases
-that require TLS need.
+connection string as the provider gives it, with `sslmode=verify-full` in place of `sslmode=require`; hosted
+databases that require TLS need one of them, and `verify-full` also checks the server's certificate.
 
 ### `extension "vector" is not available` or `type "vector" does not exist`
 
