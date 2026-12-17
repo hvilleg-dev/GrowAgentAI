@@ -260,7 +260,6 @@ GrowAgentAI/
 ## Getting Help
 
 - **Questions?** Ask in GitHub Discussions
-- **Stuck?** Join [Discord Community](https://discord.gg/growagentai)
 - **Issues?** Check [Troubleshooting](docs/12_TROUBLESHOOTING.md)
 
 ## Review Process
@@ -291,7 +290,7 @@ Releases are tagged and numbered following [Semantic Versioning](https://semver.
 - No harassment or discrimination
 - Welcome diverse perspectives
 - Constructive feedback only
-- Report violations to: conduct@growagentai.com
+- Report violations to: GrowAgentAI@solucionesvirtuales.net
 
 ## License
 

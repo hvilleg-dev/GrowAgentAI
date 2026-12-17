@@ -27,7 +27,7 @@ Examples of unacceptable behavior:
 
 If you experience or witness unacceptable behavior:
 
-1. **Report to:** conduct@growagentai.com (placeholder)
+1. **Report to:** GrowAgentAI@solucionesvirtuales.net
 2. **Include:** Who, what, when, where, witnesses
 3. **Confidentiality:** Reports are confidential
 4. **Response:** Within 48 hours
@@ -108,7 +108,7 @@ This Code of Conduct applies to:
 
 If you feel you were treated unfairly:
 
-1. **Appeal** to conduct@growagentai.com
+1. **Appeal** to GrowAgentAI@solucionesvirtuales.net
 2. **Explain:** Why you believe the decision was unjust
 3. **Review:** Community leadership will reconsider
 4. **Resolution:** Within 1 week
@@ -136,6 +136,6 @@ This Code of Conduct is adapted from the [Contributor Covenant](https://www.cont
 
 ---
 
-**Questions?** Email: conduct@growagentai.com (placeholder)
+**Questions?** Email: GrowAgentAI@solucionesvirtuales.net
 
 [Contributing Guide](CONTRIBUTING.md) | [Security Policy](SECURITY.md)

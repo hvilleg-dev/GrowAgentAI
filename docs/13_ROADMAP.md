@@ -195,8 +195,7 @@ Based on GitHub issues & Discord feedback:
 
 You can vote on features:
 1. React to GitHub issue with 👍
-2. Vote in [Discord channel](https://discord.gg/growagentai)
-3. Comment with use case
+2. Comment with use case
 
 Top voted features get prioritized!
 
@@ -236,7 +235,7 @@ Top voted features get prioritized!
 3. **Professional Services** - Custom implementations
 4. **Training/Certification** - Coach training programs
 
-Your feedback welcome! Join [Discord](https://discord.gg/growagentai)
+Your feedback welcome! Join the [GitHub Discussions](https://github.com/hvilleg-dev/GrowAgentAI/discussions)
 
 ## Technical Debt
 
@@ -270,13 +269,12 @@ By end of 2026, we aim for:
 ## Questions?
 
 - [GitHub Discussions](https://github.com/hvilleg-dev/GrowAgentAI/discussions)
-- [Discord Community](https://discord.gg/growagentai)
 - Roadmap issues welcome!
 
 ---
 
 **Help us build the future of AI coaching! 🚀**
 
-[Contribute →](../CONTRIBUTING.md) | [Discuss →](https://discord.gg/growagentai)
+[Contribute →](../CONTRIBUTING.md) | [Discuss →](https://github.com/hvilleg-dev/GrowAgentAI/discussions)
 
 [Back to Docs](00_START_HERE.md)

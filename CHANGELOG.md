@@ -61,7 +61,6 @@ for details and for what is not implemented.
 
 - **Questions?** See [FAQ](docs/11_FAQ.md)
 - **Issues?** [GitHub Issues](https://github.com/hvilleg-dev/GrowAgentAI/issues)
-- **Discord:** [Community Chat](https://discord.gg/growagentai)
 
 ---
 

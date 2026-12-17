@@ -3,7 +3,6 @@
 [![GitHub License](https://img.shields.io/github/license/hvilleg-dev/GrowAgentAI?style=flat-square)](LICENSE)
 [![GitHub Stars](https://img.shields.io/github/stars/hvilleg-dev/GrowAgentAI?style=social)](https://github.com/hvilleg-dev/GrowAgentAI)
 [![GitHub Forks](https://img.shields.io/github/forks/hvilleg-dev/GrowAgentAI?style=social)](https://github.com/hvilleg-dev/GrowAgentAI)
-[![Discord Community](https://img.shields.io/badge/chat-discord-7289da?style=flat-square)](https://discord.gg/growagentai)
 
 **A conversational AI coaching platform that turns the GROW framework into a simple five-step personal growth journey.**
 
@@ -211,8 +210,7 @@ This project is licensed under the **MIT License** - see [LICENSE](LICENSE) file
 - **Questions?** See [FAQ](docs/11_FAQ.md)
 - **Issues?** Check [Troubleshooting](docs/12_TROUBLESHOOTING.md)
 - **Discussions:** [GitHub Discussions](https://github.com/hvilleg-dev/GrowAgentAI/discussions)
-- **Discord:** [Join Community](https://discord.gg/growagentai)
-- **Email:** support@growagentai.com (placeholder)
+- **Email:** GrowAgentAI@solucionesvirtuales.net
 
 ## 🛣️ Roadmap
 
