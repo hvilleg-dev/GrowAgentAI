@@ -62,8 +62,8 @@ export interface BudgetServiceOptions {
 /**
  * Monthly AI budget. It never stops the service: at 80 % it warns (log + Sentry); at 100 % it asks the chat for
  * "saving mode" (no reasoning, short answers) and warns once. Safety replies and the safety classifier are not
- * subject to it. Spend = stored chat costs (refreshed from the database) + what was reported since, plus the
- * safety classifier's calls (kept in memory: they are not tied to a session row).
+ * subject to it. Spend = stored costs (refreshed from the database; chat answers and classifier calls are both stored)
+ * + what was reported since the last refresh.
  */
 export class BudgetService {
   private readonly budgetUsd: number;
@@ -75,7 +75,6 @@ export class BudgetService {
   private monthKey = '';
   private storedSpend = 0;
   private reportedSinceRefresh = 0;
-  private classifierSpend = 0;
   private refreshedAt = 0;
   private announced = new Set<string>();
 
@@ -91,8 +90,7 @@ export class BudgetService {
   record(event: UsageEvent): void {
     if (event.cost === null) return; // unknown price: tokens are logged, there is nothing to add up
     this.rollMonthIfNeeded();
-    if (event.purpose === 'classifier') this.classifierSpend += event.cost;
-    else this.reportedSinceRefresh += event.cost;
+    this.reportedSinceRefresh += event.cost;
   }
 
   async status(): Promise<BudgetStatus> {
@@ -110,7 +108,7 @@ export class BudgetService {
       }
     }
 
-    const spentUsd = this.storedSpend + this.reportedSinceRefresh + this.classifierSpend;
+    const spentUsd = this.storedSpend + this.reportedSinceRefresh;
     const ratio = spentUsd / this.budgetUsd;
     const state: BudgetState = ratio >= 1 ? 'exceeded' : ratio >= this.warningRatio ? 'warning' : 'ok';
     if (state !== 'ok') this.announce(state, spentUsd, ratio);
@@ -137,7 +135,6 @@ export class BudgetService {
     this.monthKey = key;
     this.storedSpend = 0;
     this.reportedSinceRefresh = 0;
-    this.classifierSpend = 0;
     this.refreshedAt = 0;
   }
 }
