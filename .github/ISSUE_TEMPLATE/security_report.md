@@ -11,7 +11,7 @@ labels: 'security'
 
 Instead:
 1. Close this issue immediately
-2. Email: security@growagentai.com
+2. Report it privately: [Report a vulnerability](https://github.com/hvilleg-dev/GrowAgentAI/security/advisories/new)
 3. See [Security Policy](../../SECURITY.md)
 
 ---
@@ -58,7 +58,7 @@ Instead:
 
 Brief description of the security issue:
 
-(Keep details minimal for public issues. Send full details to security@growagentai.com)
+(Keep details minimal for public issues. Send full details through the private report in the Security Policy)
 
 ## Steps to Reproduce
 
@@ -93,7 +93,7 @@ If you have a suggested fix:
 
 ---
 
-**REMINDER:** For security vulnerabilities, please email security@growagentai.com instead of opening a public issue.
+**REMINDER:** For security vulnerabilities, please use the private report in the [Security Policy](../../SECURITY.md)
 
 See our [Security Policy](../../SECURITY.md) for responsible disclosure guidelines.
 
