@@ -106,9 +106,10 @@ the real client IP comes from; set it to match your proxy chain so the per-IP li
   and [`deploy/README.md`](../deploy/README.md)). That example block only does `reverse_proxy` and `encode gzip`, so TLS
   versions and certificates are whatever Caddy does by default; this repository does not pin them.
 - There is no WebSocket or streaming transport: chat is a normal request/response call.
-- **Database connection.** `DB_SSL=true` turns on SSL for the TypeORM connection (see
-  [06_DATABASE.md](06_DATABASE.md)); a hosted provider's connection string can also require TLS (for example
-  `?sslmode=require`, as in the example env file).
+- **Database connection.** Put `sslmode=verify-full` in `DATABASE_URL` (as in the example env file): it encrypts the connection and verifies the
+  server's certificate. `DB_SSL=true` (see [06_DATABASE.md](06_DATABASE.md)) encrypts but does **not** verify the
+  certificate, so leave it unset. `sslmode=require` currently also verifies in the `pg` driver used here, but a future
+  major version of the driver will stop verifying for `require`; `verify-full` states what is meant and does not depend on that.
 - **Encryption at rest** is provided by the database host and its backups; the application does not add its own layer.
 - **Backups** are not made by the application. The deployment runbook asks for a database snapshot before applying
   migrations. Keep dumps encrypted and outside the repository, for example:
