@@ -6,7 +6,7 @@
 
 ### How to Report Safely
 
-Send an email to: **security@growagentai.com** (placeholder)
+Report it privately through GitHub: open the repository's **Security** tab and choose **[Report a vulnerability](https://github.com/hvilleg-dev/GrowAgentAI/security/advisories/new)**. Only the maintainers can see the report.
 
 Include:
 1. **Title** - Brief vulnerability description
@@ -66,7 +66,7 @@ Include:
 
 ## Known Vulnerabilities
 
-Check our [Security Advisories](https://github.com/[usuario]/growagentai/security/advisories).
+Check our [Security Advisories](https://github.com/hvilleg-dev/GrowAgentAI/security/advisories).
 
 ## Security Features
 
@@ -123,11 +123,10 @@ Upgrade timeline: CRITICAL = 48 hours
 
 (Coming soon) - Financially reward security researchers
 
-Sign up for updates: Join [Discord](https://discord.gg/growagentai)
 
 ## Contact
 
-- **Security Email:** security@growagentai.com (placeholder)
+- **Private report:** [Report a vulnerability](https://github.com/hvilleg-dev/GrowAgentAI/security/advisories/new)
 - **GPG Key:** Available on request
 - **Disclosure Policy:** [Coordinated Disclosure](https://cheatsheetseries.owasp.org/cheatsheets/Vulnerability_Disclosure_Cheat_Sheet.html)
 
