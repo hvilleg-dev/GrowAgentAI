@@ -1,10 +1,11 @@
 import { Router } from 'express';
 import { SessionController } from '@/controllers/SessionController';
 import { authMiddleware } from '@/middleware/auth.middleware';
+import type { SessionCloseAnalysis } from '@/services/coaching/closeAnalysis';
 
-export function createSessionRoutes(): Router {
+export function createSessionRoutes(closeAnalysis?: SessionCloseAnalysis): Router {
   const sessionRouter = Router();
-  const sessionController = new SessionController();
+  const sessionController = new SessionController(closeAnalysis);
 
   sessionRouter.post('/', authMiddleware, (req, res, next) =>
     sessionController.create(req, res, next)
