@@ -1,6 +1,7 @@
 import express, { Express, Request, Response } from 'express';
 import * as Sentry from '@sentry/node';
 import cors from 'cors';
+import { allowedCorsOrigins } from '@/config/cors';
 import helmet from 'helmet';
 import { ProviderRouter } from '@/services/ProviderRouter';
 import { CrisisDetector } from '@/services/CrisisDetector';
@@ -71,13 +72,7 @@ export function createApp({ providerRouter, crisisDetector, port, rateLimits, bu
   app.use(
     cors({
       origin: function (origin, callback) {
-        const allowedOrigins = [
-          'http://localhost:3000',
-          'http://localhost:5173',
-          'https://growagentai.vercel.app',
-          'https://growagentai.solucionesvirtuales.net',
-          process.env.CORS_ORIGIN
-        ].filter(Boolean);
+        const allowedOrigins = allowedCorsOrigins();
 
         if (!origin || allowedOrigins.includes(origin)) {
           callback(null, true);
