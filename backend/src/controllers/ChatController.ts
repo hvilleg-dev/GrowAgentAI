@@ -262,7 +262,8 @@ ${getDegradedInstruction(toSafetyLanguage(usuario.idioma))}` : '';
         userContext,
         undefined,
         history,
-        saving ? degradedOptions(parseDegradedCap()) : undefined
+        // The coach prompt is the same on every turn: providers that can cache a stable prefix use it as such.
+        { ...(saving ? degradedOptions(parseDegradedCap()) : {}), cacheablePrefix: kbSystemPrompt }
       );
 
       // Extract private phase metadata and persist it using the existing DB enum.

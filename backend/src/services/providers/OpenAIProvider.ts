@@ -10,6 +10,9 @@ import {
 } from '@/types/providers';
 import { ProviderError } from '@/errors/AppError';
 
+/** About 1,024 tokens, the shortest prefix the API will cache. */
+const MIN_CACHEABLE_PREFIX_CHARS = 3000;
+
 /** Token usage of a chat completion, including the cached part of the input (null when the API sent none). */
 function readUsage(usage: OpenAI.CompletionUsage | undefined): TokenUsage | null {
   if (!usage) return null;
@@ -26,16 +29,36 @@ export class OpenAIProvider implements ILLMProvider {
   readonly model: string;
   private reasoningEffort?: string;
   private maxCompletionTokens: number;
+  private promptCache?: 'explicit';
 
   constructor(
     apiKey: string,
     model: string = 'gpt-6-luna',
-    options: { reasoningEffort?: string; maxCompletionTokens?: number } = {}
+    options: { reasoningEffort?: string; maxCompletionTokens?: number; promptCache?: 'explicit' } = {}
   ) {
     this.client = new OpenAI({ apiKey });
     this.model = model;
     this.reasoningEffort = options.reasoningEffort || undefined;
     this.maxCompletionTokens = options.maxCompletionTokens ?? 2048;
+    this.promptCache = options.promptCache;
+  }
+
+  /**
+   * The system message. With explicit prompt caching the stable start (the coach prompt, about 4,000 tokens) is its own
+   * block marked as a cache breakpoint, so every turn can reuse it even though the rest of the context changes.
+   * A single implicit cache entry covers the whole prompt and is never hit, because the tail differs each turn.
+   * Below roughly 1,024 tokens (about 3,000 characters) the API does not cache, so shorter prefixes are left alone.
+   */
+  private systemMessage(context: string, cacheablePrefix?: string): { content: unknown; extra: Record<string, unknown> } {
+    if (this.promptCache !== 'explicit' || !cacheablePrefix || cacheablePrefix.length < MIN_CACHEABLE_PREFIX_CHARS || !context.startsWith(cacheablePrefix)) {
+      return { content: context, extra: {} };
+    }
+    const rest = context.slice(cacheablePrefix.length);
+    const blocks: Array<Record<string, unknown>> = [
+      { type: 'text', text: cacheablePrefix, prompt_cache_breakpoint: { mode: 'explicit' } }
+    ];
+    if (rest) blocks.push({ type: 'text', text: rest });
+    return { content: blocks, extra: { prompt_cache_options: { mode: 'explicit', ttl: '30m' } } };
   }
 
   async getCompletion(prompt: string, context?: string, history?: ChatMessage[]): Promise<string> {
@@ -56,12 +79,13 @@ export class OpenAIProvider implements ILLMProvider {
         role: m.role as 'user' | 'assistant',
         content: m.content
       }));
+      const system = this.systemMessage(context || 'Eres un coach profesional de GROW framework.', options.cacheablePrefix);
       const response = await this.client.chat.completions.create({
         model: this.model,
         messages: [
           {
             role: 'system',
-            content: context || 'Eres un coach profesional de GROW framework.'
+            content: system.content as string
           },
           ...historyMessages,
           {
@@ -74,7 +98,9 @@ export class OpenAIProvider implements ILLMProvider {
         // SDK 4.x types lack 'none'; the API accepts it (verified 2026-12-08).
         ...(reasoningEffort
           ? { reasoning_effort: reasoningEffort as OpenAI.ReasoningEffort }
-          : {})
+          : {}),
+        // Not in the SDK 4.x types either; the API accepts them (measured 2026-12-17).
+        ...system.extra
       });
 
       const content = response.choices[0]?.message?.content;

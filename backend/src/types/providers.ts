@@ -25,6 +25,11 @@ export interface CompletionOptions {
   reasoningEffort?: string;
   /** Upper bound on the answer length in tokens; never raises the provider's own configured limit. */
   maxCompletionTokens?: number;
+  /**
+   * The start of the context that is the same on every call (the coach's system prompt). Providers that can cache a
+   * stable prefix mark it as such; the rest of the context may change from call to call.
+   */
+  cacheablePrefix?: string;
 }
 
 /** An answer with what the provider reports about it: the model that actually served it and its token usage. */
@@ -64,6 +69,8 @@ export interface ProviderConfig {
   reasoningEffort?: string;
   /** OpenAI only: cap on generated tokens, reasoning included. */
   maxCompletionTokens?: number;
+  /** OpenAI only: 'explicit' marks the stable start of the system message for prompt caching. Unset: no caching hints. */
+  promptCache?: 'explicit';
 }
 
 export interface RouterConfig {

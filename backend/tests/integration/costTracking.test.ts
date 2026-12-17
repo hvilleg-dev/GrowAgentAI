@@ -152,7 +152,9 @@ describe('Real cost accounting and the monthly budget in the chat', () => {
       const res = await send('Quiero ordenar mis finanzas', appWith({ budget: budgetAt(10) }));
 
       expect(res.status).toBe(200);
-      expect(provider.calls[0].options).toBeUndefined();
+      // Only the stable prefix is passed: no change to reasoning or length, and the context really starts with it.
+      expect(provider.calls[0].options).toEqual({ cacheablePrefix: expect.any(String) });
+      expect(provider.calls[0].context.startsWith(provider.calls[0].options.cacheablePrefix)).toBe(true);
       expect(provider.calls[0].context).not.toContain(getDegradedInstruction('es'));
       expect(warn).not.toHaveBeenCalledWith('ai_budget_warning', expect.anything());
     });
@@ -162,7 +164,7 @@ describe('Real cost accounting and the monthly budget in the chat', () => {
 
       expect(res.status).toBe(200);
       expect(warn).toHaveBeenCalledWith('ai_budget_warning', expect.objectContaining({ state: 'warning', percent: 80 }));
-      expect(provider.calls[0].options).toBeUndefined();
+      expect(provider.calls[0].options).toEqual({ cacheablePrefix: expect.any(String) });
     });
 
     it('at 100 % the coach keeps answering, in saving mode: no reasoning, a short cap and a brevity instruction', async () => {
@@ -171,7 +173,7 @@ describe('Real cost accounting and the monthly budget in the chat', () => {
       expect(res.status).toBe(200);
       expect(res.body.content).toBe(provider.nextContent);
       expect(provider.calls).toHaveLength(1);
-      expect(provider.calls[0].options).toEqual(degradedOptions());
+      expect(provider.calls[0].options).toEqual({ ...degradedOptions(), cacheablePrefix: expect.any(String) });
       expect(provider.calls[0].context).toContain(getDegradedInstruction('es'));
       expect(warn).toHaveBeenCalledWith(expect.stringContaining('ai_budget_exceeded'), expect.objectContaining({ state: 'exceeded' }));
     });
