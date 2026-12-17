@@ -79,8 +79,8 @@ agreements of whoever operates the deployment.
 - **Audit logging.** No record of who accessed or changed what.
 - **Encryption at rest in the application.** Not implemented; it relies on the database host.
 - **Age verification.** The minimum age is 16 and a person of 16 or 17 must state that their parents or guardians authorize the use; both are **self-declared**, enforced by the server at registration and when the age is changed, and the moment of the statement is stored. There is no verification of the age or of the parents' authorization.
-- **Personal-data requests handling.** No process or contact point for them. The email addresses shown in the
-  repository (for example `security@growagentai.com` in SECURITY.md) are placeholders.
+- **Personal-data requests handling.** No documented process for them. The only contact address in the
+  repository is GrowAgentAI@solucionesvirtuales.net.
 
 ## Safety limits to be aware of
 

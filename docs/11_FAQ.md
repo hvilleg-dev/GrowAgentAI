@@ -197,9 +197,8 @@ Yes! Open a [Feature Request](https://github.com/hvilleg-dev/GrowAgentAI/issues/
 ### Where can I get help?
 1. **Documentation:** [Start Here](00_START_HERE.md)
 2. **Troubleshooting:** [Common Issues](12_TROUBLESHOOTING.md)
-3. **Discord:** [Join Community](https://discord.gg/growagentai)
-4. **GitHub Issues:** [Report Bug](https://github.com/hvilleg-dev/GrowAgentAI/issues)
-5. **Email:** support@growagentai.com (placeholder)
+3. **GitHub Issues:** [Report Bug](https://github.com/hvilleg-dev/GrowAgentAI/issues)
+4. **Email:** GrowAgentAI@solucionesvirtuales.net
 
 ### How do I report security issues?
 **Important:** Do NOT use GitHub Issues for security!

@@ -71,7 +71,7 @@ elif [[ "$OSTYPE" == "linux-gnu"* ]]; then
 Key-Type: RSA
 Key-Length: 4096
 Name-Real: GrowAgentAI
-Name-Email: noreply@growagentai.com
+Name-Email: GrowAgentAI@solucionesvirtuales.net
 Expire-Date: 0
 %no-ask-passphrase
 %commit
