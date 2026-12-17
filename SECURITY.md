@@ -82,7 +82,10 @@ Check our [Security Advisories](https://github.com/[usuario]/growagentai/securit
 - ✅ Secure headers (Helmet)
 - ⚠️ Input validation: present on authentication routes, not yet applied everywhere
 - ✅ Ownership checks: a user can only read or change their own sessions, chats and goals (covered by automated tests)
-- ❌ Not implemented yet: audit logging, personal-data export/deletion endpoints
+- ✅ Personal-data export and account deletion (authenticated and rate-limited; deletion asks for the current password and, with 2FA on, a code)
+- ✅ Emotional-safety protocol: pattern layer plus classifier, predefined replies with local help lines, fail-safe if the classifier is down
+- ✅ Minimum age 16; users aged 16–17 must declare their guardian's authorization
+- ❌ Not implemented yet: audit logging
 
 ### Third-Party Scanning
 
