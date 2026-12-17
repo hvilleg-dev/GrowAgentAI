@@ -36,7 +36,7 @@ describe('Goals API', () => {
     await createGoal({ usuarioId: user.id, description: 'd1', goal: 'g1' });
     await createGoal({ usuarioId: user.id, description: 'd2', goal: 'g2' });
 
-    const res = await request(app).get(`/api/goals/${user.id}`).set(bearer(user.token));
+    const res = await request(app).get('/api/goals').set(bearer(user.token));
     expect(res.status).toBe(200);
     expect(res.body.map((g: { goal: string }) => g.goal).sort()).toEqual(['g1', 'g2']);
   });
@@ -98,11 +98,9 @@ describe('Goals API', () => {
       expect((await get(`/api/goals/usuario/${other.id}`)).status).toBe(403);
     });
 
-    it('GET /api/goals/:userId still lists the own goals, for clients released before F1.2', async () => {
+    it('GET /api/goals/:ownUserId is a plain 404: a user id is not a goal id', async () => {
       await createGoal({ description: 'd', goal: 'mi meta' });
-      const res = await get(`/api/goals/${user.id}`);
-      expect(res.status).toBe(200);
-      expect(res.body.map((x: { goal: string }) => x.goal)).toEqual(['mi meta']);
+      expect((await get(`/api/goals/${user.id}`)).status).toBe(404);
     });
 
     it("GET /api/goals/:otherUserId is a plain 404, not the other user's goals", async () => {

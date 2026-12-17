@@ -180,7 +180,7 @@ describe('Ownership of sessions, chat and goals', () => {
       const next = await request(app).post('/api/chat').set(bearer(A.token)).send({ sessionId: SA, userId: A.id, message: 'otra vez' });
       expect(next.status).toBe(200);
 
-      const goals = await request(app).get(`/api/goals/${A.id}`).set(bearer(A.token));
+      const goals = await request(app).get('/api/goals').set(bearer(A.token));
       expect(goals.status).toBe(200);
       expect(goals.body.map((g: { id: string }) => g.id)).toEqual([GA]);
 
@@ -199,7 +199,7 @@ describe('Ownership of sessions, chat and goals', () => {
       const sessionsA = await request(app).get(`/api/sessions/usuario/${A.id}`).set(bearer(A.token));
       expect(sessionsA.body.map((s: { id: string }) => s.id).sort()).toEqual([SA, SC].sort());
 
-      const goalsB = await request(app).get(`/api/goals/${B.id}`).set(bearer(B.token));
+      const goalsB = await request(app).get('/api/goals').set(bearer(B.token));
       expect(goalsB.body.map((g: { goal: string }) => g.goal)).toEqual(['meta de B']);
     });
   });

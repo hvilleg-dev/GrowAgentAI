@@ -1,22 +1,10 @@
-import { Router, Request, Response, NextFunction } from 'express';
+import { Router } from 'express';
 import { GoalController } from '@/controllers/GoalController';
-import { authMiddleware, AuthRequest } from '@/middleware/auth.middleware';
+import { authMiddleware } from '@/middleware/auth.middleware';
 
 export function createGoalRoutes(): Router {
   const goalRouter = Router();
   const goalController = new GoalController();
-
-  // Transitional: web clients released before F1.2 list their goals with GET /api/goals/<their own user id>.
-  // That path now means "one goal", so when the id is the caller's own user id, answer with the list as before.
-  // A user id and a goal id never collide. Remove once no web client older than F1.2 is still in use.
-  const legacyListByUserId = (req: Request, res: Response, next: NextFunction): void => {
-    const userId = (req as AuthRequest).userId;
-    if (userId && req.params.goalId.toLowerCase() === userId.toLowerCase()) {
-      void goalController.list(req, res, next);
-      return;
-    }
-    next();
-  };
 
   goalRouter.post('/', authMiddleware, (req, res, next) =>
     goalController.create(req, res, next)
@@ -32,7 +20,7 @@ export function createGoalRoutes(): Router {
     goalController.list(req, res, next)
   );
 
-  goalRouter.get('/:goalId', authMiddleware, legacyListByUserId, (req, res, next) =>
+  goalRouter.get('/:goalId', authMiddleware, (req, res, next) =>
     goalController.getById(req, res, next)
   );
 
