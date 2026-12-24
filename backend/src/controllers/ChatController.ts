@@ -160,11 +160,11 @@ Estado: ${goal.status}
 
       const styleMap: Record<string, string> = {
         supportive: usuario.idioma === 'en'
-          ? 'warm, empathetic, encouraging — celebrate progress, normalize difficulty'
-          : 'cálido, empático y motivador — celebra avances, normaliza la dificultad',
+          ? 'warm, empathetic, encouraging — acknowledge concrete progress without overpraising, normalize difficulty'
+          : 'cálido, empático y motivador — reconoce avances concretos sin elogiar de más, normaliza la dificultad',
         directive: usuario.idioma === 'en'
-          ? 'clear and firm about the process — keep the steps visible and name what you notice with respect; the content and every decision stay with the person, and you offer no advice they did not ask for'
-          : 'claro y firme con el proceso — mantén visibles los pasos y señala con respeto lo que observas; el contenido y las decisiones son siempre de la persona, y no das consejos que no pidió',
+          ? 'clear and firm about the process — keep the conversation heading to what the person wanted to leave with and name what you notice with respect; the content and every decision stay with the person, and you offer no advice they did not ask for'
+          : 'claro y firme con el proceso — cuida que la conversación avance hacia lo que la persona quiso llevarse y señala con respeto lo que observas; el contenido y las decisiones son siempre de la persona, y no das consejos que no pidió',
         socratic: usuario.idioma === 'en'
           ? 'Socratic — guide with questions, never give solutions directly'
           : 'socrático — guía con preguntas, nunca des soluciones directamente',
