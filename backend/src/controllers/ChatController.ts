@@ -15,6 +15,7 @@ import { resolveUserId, findOwnedSession } from '@/utils/ownership';
 import { MAX_CHAT_MESSAGE_LENGTH } from '@/utils/validators';
 import { getCoachingPhase, getCoachingPhaseStep, getLegacyStageForPhase } from '@/types/coaching';
 import { parseCoachingState } from '@/services/CoachingStateParser';
+import { gatePhase } from '@/services/coaching/phaseGate';
 import * as Sentry from '@sentry/node';
 import logger from '@/utils/logger';
 import { isBlockingLevel, type CrisisAssessment } from '@/services/crisis/types';
@@ -270,8 +271,15 @@ ${getDegradedInstruction(toSafetyLanguage(usuario.idioma))}` : '';
       // This keeps old sessions and PostgreSQL enum values backward-compatible.
       const parsedResponse = parseCoachingState(response.content);
       let phaseChanged = false;
-      if (parsedResponse.phase) {
-        const nextLegacyStage = getLegacyStageForPhase(parsedResponse.phase);
+      const gate = gatePhase({
+        current: currentPhase,
+        proposed: parsedResponse.phase,
+        evidence: parsedResponse.evidence,
+        personMessages: [...priorMessages.filter(m => m.rol === 'usuario').map(m => m.contenido), message],
+        distress: needsSupportiveTone
+      });
+      if (gate.phase !== currentPhase) {
+        const nextLegacyStage = getLegacyStageForPhase(gate.phase);
         if (sesion.etapaActual !== nextLegacyStage) {
           sesion.etapaActual = nextLegacyStage;
           sesion.actualizadaEn = new Date();
@@ -287,6 +295,7 @@ ${getDegradedInstruction(toSafetyLanguage(usuario.idioma))}` : '';
         marker_present: parsedResponse.markerPresent,
         marker_valid: parsedResponse.markerValid,
         phase_changed: phaseChanged,
+        phase_gate: gate.reason,
         phase: resultingPhase,
         provider: response.provider,
         model: response.model

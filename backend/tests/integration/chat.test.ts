@@ -98,7 +98,7 @@ describe('Chat', () => {
 
   describe('five-step phase tracking (<GROW_STATE> marker)', () => {
     it('strips the marker from the reply and persists the new phase', async () => {
-      provider.nextContent = '¿Qué está ocurriendo hoy?\n<GROW_STATE>{"phase":"EXPLORE"}</GROW_STATE>';
+      provider.nextContent = '¿Qué está ocurriendo hoy?\n<GROW_STATE>{"phase":"EXPLORE","evidence":"cambiar de trabajo"}</GROW_STATE>';
       const res = await send('Quiero cambiar de trabajo');
 
       expect(res.status).toBe(200);
@@ -129,13 +129,23 @@ describe('Chat', () => {
     });
 
     it('moves through phases across turns', async () => {
-      provider.nextContent = 'a\n<GROW_STATE>{"phase":"OPTIONS"}</GROW_STATE>';
+      provider.nextContent = 'a\n<GROW_STATE>{"phase":"OPTIONS","evidence":"uno"}</GROW_STATE>';
       const first = await send('uno');
-      provider.nextContent = 'b\n<GROW_STATE>{"phase":"ACTION"}</GROW_STATE>';
+      provider.nextContent = 'b\n<GROW_STATE>{"phase":"ACTION","evidence":"dos"}</GROW_STATE>';
       const second = await send('dos');
 
       expect(first.body.coachingStep).toBe(3);
       expect(second.body.coachingStep).toBe(4);
+    });
+
+    it('does not move forward with a quote the person never wrote', async () => {
+      provider.nextContent = 'a\n<GROW_STATE>{"phase":"ACTION","evidence":"mañana hablo con mi jefa"}</GROW_STATE>';
+      const res = await send('Hola');
+
+      expect(res.body.content).toBe('a');
+      expect(res.body.coachingPhase).toBe('FOCUS');
+      const [{ etapaActual }] = await AppDataSource.query('SELECT "etapaActual" FROM sesiones WHERE id = $1', [sessionId]);
+      expect(etapaActual).toBe('GOAL');
     });
   });
 

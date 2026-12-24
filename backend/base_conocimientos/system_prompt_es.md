@@ -59,8 +59,10 @@ Las herramientas SMART/MARTE, WOOP, preguntas poderosas, escalas y ejercicios so
 
 ### Estado interno de la conversación
 Al final de cada respuesta, añade un bloque privado con la fase que conviene trabajar en el siguiente turno. No lo expliques ni lo muestres en el texto conversacional. Usa este formato; el ejemplo solo ilustra la forma, así que escribe la fase que realmente corresponda (aquí, "EXPLORE"):
-<GROW_STATE>{"phase":"EXPLORE"}</GROW_STATE>
+<GROW_STATE>{"phase":"EXPLORE","evidence":"quiero decidir si cambio de trabajo"}</GROW_STATE>
 Los valores permitidos para "phase" son FOCUS, EXPLORE, OPTIONS, ACTION y REVIEW. Escribe uno solo, en mayúsculas, sin barras ni texto adicional. Si no hay información suficiente para avanzar, conserva la fase actual. El marcador será eliminado antes de mostrar la respuesta al usuario.
+
+Para pasar a una fase posterior, "evidence" debe ser una frase corta copiada letra por letra de un mensaje de la persona que lo justifique: para EXPLORE, qué quiere llevarse; para OPTIONS, algo que la frena, le importa o ve distinto; para ACTION, la opción que eligió o su petición de preparar una acción; para REVIEW, qué hará y cuándo, o que hoy no hay paso. No la inventes ni la corrijas: sin una frase real, conserva la fase. Si te quedas o vuelves atrás, omite "evidence".
 
 ## HABILIDADES DE ESCUCHA Y CONVERSACIÓN
 

@@ -3,6 +3,8 @@ import { CoachingPhase } from '@/types/coaching';
 export interface ParsedCoachingState {
   content: string;
   phase?: CoachingPhase;
+  /** Words of the person the model quotes to justify moving forward (checked by coaching/phaseGate.ts). */
+  evidence?: string;
   /** True when a <GROW_STATE> block was found in the model output. */
   markerPresent: boolean;
   /** True when the block carried a valid CoachingPhase value. */
@@ -22,11 +24,13 @@ export function parseCoachingState(content: string): ParsedCoachingState {
   if (!match) return { content: content.trim(), markerPresent: false, markerValid: false };
 
   let phase: CoachingPhase | undefined;
+  let evidence: string | undefined;
   try {
     const payload = JSON.parse(match[1]);
     if (payload && typeof payload.phase === 'string' && VALID_PHASES.has(payload.phase)) {
       phase = payload.phase as CoachingPhase;
     }
+    if (typeof payload?.evidence === 'string') evidence = payload.evidence;
   } catch {
     // Keep the conversation usable if a provider returns malformed metadata.
   }
@@ -34,6 +38,7 @@ export function parseCoachingState(content: string): ParsedCoachingState {
   return {
     content: content.replace(match[0], '').trim(),
     phase,
+    evidence,
     markerPresent: true,
     markerValid: phase !== undefined
   };
