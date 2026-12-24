@@ -5,6 +5,8 @@ import { AppDataSource } from '@/database/db';
 import { initializeDatabase, closeDatabase } from '@/database/db';
 import { createApp } from '@/createApp';
 import { CrisisDetector } from '@/services/CrisisDetector';
+import { SessionCloseAnalysis } from '@/services/coaching/closeAnalysis';
+import { SessionCloseAnalyzer } from '@/services/coaching/SessionCloseAnalyzer';
 import type { ProviderRouter } from '@/services/ProviderRouter';
 import type { BudgetService } from '@/services/cost/BudgetService';
 import logger from '@/utils/logger';
@@ -92,6 +94,19 @@ describe('Closing a session proposes commitments and learnings', () => {
     commitments: await AppDataSource.query('SELECT action, status, "dueAt", obstacle, "usuarioId" FROM commitments WHERE "sesionId" = $1', [sessionId]),
     insights: await AppDataSource.query('SELECT text, status FROM session_insights WHERE "sesionId" = $1', [sessionId]),
     events: await AppDataSource.query('SELECT type FROM commitment_events')
+  });
+
+  it('two closes at almost the same moment analyse the session once', async () => {
+    const id = await newSession();
+    await say(id, 'quiero moverme más', 'voy a caminar 20 minutos');
+    await AppDataSource.query(`UPDATE sesiones SET status = 'CLOSED' WHERE id = $1`, [id]);
+    const analysis = new SessionCloseAnalysis(new SessionCloseAnalyzer(router as unknown as ProviderRouter));
+
+    const outcomes = await Promise.all([analysis.run(id), analysis.run(id)]);
+
+    expect(outcomes.map(o => o.status).sort()).toEqual(['saved', 'skipped']);
+    expect(router.classifyCalls).toBe(1);
+    expect((await proposed(id)).commitments).toHaveLength(1);
   });
 
   it('closing stores a proposed commitment (with its first event) and a proposed learning', async () => {

@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { APP_ROOT } from '@/config/paths';
+import { DEFAULT_TIME_ZONE, dateInTimeZone } from '@/config/timeZones';
 import type { StructuredCompletion, StructuredCompletionRequest } from '@/types/providers';
 import logger from '@/utils/logger';
 
@@ -73,6 +74,8 @@ export interface SessionCloseInput {
   goal?: string | null;
   /** Used to resolve relative dates. Defaults to now. */
   today?: Date;
+  /** The person's time zone: "today" is their date, not the server's. */
+  timeZone?: string;
 }
 
 /** Keeps user or model text from closing or forging the tags that delimit the data, and drops the private state marker. */
@@ -101,7 +104,7 @@ export function buildSessionPayload(input: SessionCloseInput): string {
     kept.unshift(lines[i]);
   }
   return [
-    `<today>${(input.today ?? new Date()).toISOString().slice(0, 10)}</today>`,
+    `<today>${dateInTimeZone(input.today ?? new Date(), input.timeZone ?? DEFAULT_TIME_ZONE)}</today>`,
     `<goal>${input.goal ? sanitize(input.goal, MAX_GOAL_CHARS) : '(none)'}</goal>`,
     '<conversation>',
     kept.join('\n') || '(empty)',

@@ -1,3 +1,4 @@
+import { timeZoneForCountry } from '@/config/timeZones';
 import {
   SessionCloseAnalyzer,
   buildSessionPayload,
@@ -70,6 +71,14 @@ describe('parseSessionProposals', () => {
 });
 
 describe('buildSessionPayload', () => {
+  it("dates \"today\" in the person's time zone, not in UTC", () => {
+    const evening = new Date('2026-12-18T01:00:00Z'); // 8 pm on the 17th in Lima
+    expect(buildSessionPayload({ messages: [], today: evening })).toContain('<today>2026-12-17</today>');
+    expect(buildSessionPayload({ messages: [], today: evening, timeZone: timeZoneForCountry('ES') })).toContain('<today>2026-12-18</today>');
+    expect(timeZoneForCountry(null)).toBe('America/Lima');
+    expect(timeZoneForCountry('ZZ')).toBe('America/Lima');
+  });
+
   const today = new Date('2026-12-17T10:00:00Z');
 
   it('has the date, the goal and the conversation, in delimited blocks', () => {

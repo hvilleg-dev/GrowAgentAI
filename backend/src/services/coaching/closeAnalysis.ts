@@ -1,5 +1,6 @@
 import { AppDataSource } from '@/database/db';
-import { Commitment, Goal, Mensaje, SessionInsight, Sesion } from '@/database/entities';
+import { timeZoneForCountry } from '@/config/timeZones';
+import { Commitment, Goal, Mensaje, SessionInsight, Sesion, Usuario } from '@/database/entities';
 import { createCommitment } from '@/services/progress/CommitmentService';
 import { createInsight } from '@/services/progress/InsightService';
 import type { BudgetService } from '@/services/cost/BudgetService';
@@ -17,7 +18,7 @@ export function closeAnalysisEnabled(env: NodeJS.ProcessEnv = process.env): bool
 
 export type CloseAnalysisOutcome =
   | { status: 'saved'; commitments: number; insight: boolean }
-  | { status: 'skipped'; reason: 'not_closed' | 'safety_hold' | 'too_short' | 'already_analysed' | 'budget_exceeded' | 'no_session' }
+  | { status: 'skipped'; reason: 'not_closed' | 'safety_hold' | 'too_short' | 'already_analysed' | 'already_running' | 'budget_exceeded' | 'no_session' }
   | { status: 'error'; reason: string };
 
 /**
@@ -28,10 +29,15 @@ export type CloseAnalysisOutcome =
  * too little said, when the monthly AI budget is used up, or when proposals already exist for the session.
  */
 export class SessionCloseAnalysis {
+  /** Sessions being read now: the button and the timer can close the same one at almost the same moment. */
+  private readonly running = new Set<string>();
+
   constructor(private readonly analyzer: SessionCloseAnalyzer, private readonly budget?: BudgetService) {}
 
   /** Fire-and-forget entry point for the close handlers: always resolves. */
   async run(sessionId: string): Promise<CloseAnalysisOutcome> {
+    if (this.running.has(sessionId)) return { status: 'skipped', reason: 'already_running' };
+    this.running.add(sessionId);
     try {
       const outcome = await this.analyse(sessionId);
       logger.info('session_close_analysis', { sessionId, ...outcome });
@@ -40,6 +46,8 @@ export class SessionCloseAnalysis {
       // Name only: a database or provider message could quote the conversation.
       logger.error('session_close_analysis_failed', { sessionId, error: (error as Error)?.name });
       return { status: 'error', reason: (error as Error)?.name || 'Error' };
+    } finally {
+      this.running.delete(sessionId);
     }
   }
 
@@ -68,7 +76,8 @@ export class SessionCloseAnalysis {
     if (this.budget && (await this.budget.status()).state === 'exceeded') return { status: 'skipped', reason: 'budget_exceeded' };
 
     const goal = sesion.goalId ? await AppDataSource.getRepository(Goal).findOne({ where: { id: sesion.goalId, usuarioId: sesion.usuarioId } }) : null;
-    const result = await this.analyzer.analyze({ messages, goal: goal?.goal ?? null });
+    const person = await AppDataSource.getRepository(Usuario).findOne({ where: { id: sesion.usuarioId }, select: { id: true, pais: true } });
+    const result = await this.analyzer.analyze({ messages, goal: goal?.goal ?? null, timeZone: timeZoneForCountry(person?.pais) });
     if (result.status === 'error') return { status: 'error', reason: result.reason };
 
     const { commitments: proposed, insight } = result.proposals;
