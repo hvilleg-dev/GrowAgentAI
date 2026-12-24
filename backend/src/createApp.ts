@@ -23,6 +23,8 @@ import { authMiddleware } from '@/middleware/auth.middleware';
 import { ApiRateLimits, createApiRateLimiters, parseApiRateLimits } from '@/middleware/apiRateLimit';
 import logger from '@/utils/logger';
 import type { BudgetService } from '@/services/cost/BudgetService';
+import { SessionCloseAnalysis, closeAnalysisEnabled } from '@/services/coaching/closeAnalysis';
+import { SessionCloseAnalyzer } from '@/services/coaching/SessionCloseAnalyzer';
 import type { KnowledgeRetriever } from '@/utils/knowledgeSearch';
 
 export interface AppDependencies {
@@ -59,6 +61,21 @@ export function parseTrustProxy(value: string | undefined): boolean | number | s
   if (raw === 'false') return false;
   if (/^\d+$/.test(raw)) return Number(raw);
   return raw;
+}
+
+/** Proposals from closed sessions: only when TURN_ANALYSIS_MODE=close and a classifier model is configured. */
+function buildCloseAnalysis(providerRouter: ProviderRouter, budget?: BudgetService): SessionCloseAnalysis | undefined {
+  if (!closeAnalysisEnabled()) return undefined;
+  if (!providerRouter.hasClassifier()) {
+    logger.warn('session_close_analysis_disabled', { reason: 'no_classifier_model' });
+    return undefined;
+  }
+  try {
+    return new SessionCloseAnalysis(new SessionCloseAnalyzer(providerRouter), budget);
+  } catch (error) {
+    logger.error('session_close_analysis_disabled', { reason: (error as Error)?.name });
+    return undefined;
+  }
 }
 
 export function createApp({ providerRouter, crisisDetector, port, rateLimits, budget, knowledge }: AppDependencies): Express {
@@ -123,7 +140,7 @@ export function createApp({ providerRouter, crisisDetector, port, rateLimits, bu
   app.use('/api/chat', authMiddleware, limiters.user);
   app.post('/api/chat', limiters.chatPerMinute, limiters.chatPerDay);
   app.use('/api/chat', createChatRoutes(providerRouter, crisisDetector, budget, knowledge));
-  app.use('/api/sessions', authMiddleware, limiters.user, createSessionRoutes());
+  app.use('/api/sessions', authMiddleware, limiters.user, createSessionRoutes(buildCloseAnalysis(providerRouter, budget)));
   app.use('/api/goals', authMiddleware, limiters.user, createGoalRoutes());
   app.use('/api/feedback', authMiddleware, limiters.user, createFeedbackRoutes());
   // Progress Engine (F3.1).

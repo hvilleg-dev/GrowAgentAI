@@ -5,8 +5,17 @@ import { Sesion, Usuario } from '@/database/entities';
 import { NotFoundError } from '@/errors/AppError';
 import { validateData, schemas } from '@/utils/validators';
 import { resolveUserId, findOwnedSession, findOwnedGoal } from '@/utils/ownership';
+import type { SessionCloseAnalysis } from '@/services/coaching/closeAnalysis';
 
 export class SessionController {
+  /** Without it (the default) closing a session only closes it. */
+  constructor(private readonly closeAnalysis?: SessionCloseAnalysis) {}
+
+  /** Proposals are made after the response is sent: closing never waits for the model and never fails because of it. */
+  private analyseAfterClose(sessionId: string): void {
+    if (this.closeAnalysis) void this.closeAnalysis.run(sessionId);
+  }
+
   async create(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const body: any = await validateData(req.body, schemas.createSession);
@@ -171,6 +180,7 @@ export class SessionController {
       await sesionRepo.save(sesion);
 
       res.json(sesion);
+      this.analyseAfterClose(sesion.id);
     } catch (error) {
       next(error);
     }
@@ -229,6 +239,7 @@ export class SessionController {
       const sesionRepo = AppDataSource.getRepository(Sesion);
       const sesion = await findOwnedSession(req.params.sesionId, resolveUserId(req));
 
+      const closing = status === 'CLOSED' && sesion.status !== 'CLOSED';
       sesion.status = status;
       if (status === 'CLOSED') {
         sesion.finalizadaEn = new Date();
@@ -238,6 +249,7 @@ export class SessionController {
       await sesionRepo.save(sesion);
 
       res.json({ message: 'Session status updated', sesion });
+      if (closing) this.analyseAfterClose(sesion.id);
     } catch (error) {
       next(error);
     }
