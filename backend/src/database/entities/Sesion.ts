@@ -53,6 +53,10 @@ export class Sesion {
   @Column({ nullable: true, type: 'text' })
   planAccion?: string;
 
+  /** The person's own phrases kept for the next session, only if they turned the memory on. */
+  @Column({ type: 'jsonb', nullable: true })
+  memoria?: Record<string, string> | null;
+
   @CreateDateColumn()
   criadaEn: Date;
 

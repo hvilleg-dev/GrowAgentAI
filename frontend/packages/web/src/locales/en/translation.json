@@ -1,4 +1,16 @@
 {
+  "memory": {
+    "title": "Remember my commitments",
+    "description": "In your next session the coach can come back to what you said you would do. You can turn it off and erase what was saved at any time.",
+    "adultsOnly": "Available from age 18.",
+    "saved": "What is saved",
+    "erase": "Erase what was saved",
+    "failed": "The change could not be saved. Please try again.",
+    "result": "You wanted",
+    "step": "You would",
+    "when": "When",
+    "learning": "You learned"
+  },
   "common": {
     "loading": "Loading...",
     "error": "Error",
@@ -141,6 +153,7 @@
     "personalData": "Your name, your email and your password (the password is stored in a one-way scrambled form).",
     "usageData": "The full text of your conversations, your goals and commitments, and the profile details you choose to give (age, gender, occupation, country).",
     "deviceData": "Minimal technical data so it works (for example, your browser session). If the service detects a serious risk in a conversation, it keeps a record of that alert linked to your account.",
+    "memoryData": "If you turn on \"Remember my commitments\" (off by default, from age 18), we keep phrases of yours about what you wanted to achieve, what you would do, when, and what you learned, to revisit them in your next session. We try not to keep anything about health, faith, sexuality, abuse, crisis or other people's data, but the filter can fail. You can see and erase it in Settings.",
     "section3Title": "3. Who processes it",
     "section3Intro": "What you write is sent to outside providers to generate the replies. These providers are in the United States:",
     "usePoint1": "An artificial-intelligence provider (today OpenAI) receives your messages and profile details to reply to you.",
@@ -154,7 +167,7 @@
     "section5Text": "You can download all your data and delete your account from this screen (Privacy & Security). Deleting the account erases your conversations, goals and alerts and cannot be undone. The service's backups may keep your data for a limited time.",
     "section6Title": "6. Minimum age",
     "section6Text": "The service is for people aged 16 or over. If you are 16 or 17, you must have the authorization of your mother, father or guardian.",
-    "lastUpdated": "Last updated: December 10, 2026 (draft under review)",
+    "lastUpdated": "Last updated: December 25, 2026 (draft under review)",
     "exportData": "Download my data",
     "exportDataHelp": "A file with everything the service keeps about you",
     "exportingData": "Preparing your file…",

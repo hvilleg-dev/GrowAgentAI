@@ -43,6 +43,10 @@ export class Usuario {
   @Column({ type: 'timestamp', nullable: true })
   consentimientoParentalEn?: Date | null;
 
+  /** When the person turned on the memory between sessions (NULL: off). */
+  @Column({ type: 'timestamp', nullable: true })
+  memoriaActivadaEn?: Date | null;
+
   @Column({ length: 20, nullable: true })
   genero?: string;
 

@@ -1,4 +1,16 @@
 {
+  "memory": {
+    "title": "Recordar mis compromisos",
+    "description": "El coach podrá retomar en la próxima sesión lo que dijiste que harías. Puedes apagarlo y borrar lo guardado cuando quieras.",
+    "adultsOnly": "Disponible a partir de los 18 años.",
+    "saved": "Lo que está guardado",
+    "erase": "Borrar lo guardado",
+    "failed": "No se pudo guardar el cambio. Inténtalo de nuevo.",
+    "result": "Querías",
+    "step": "Harías",
+    "when": "Cuándo",
+    "learning": "Aprendiste"
+  },
   "common": {
     "loading": "Cargando...",
     "error": "Error",
@@ -141,6 +153,7 @@
     "personalData": "Tu nombre, tu correo y tu contraseña (esta última cifrada con un método de un solo sentido).",
     "usageData": "El texto completo de tus conversaciones, tus metas y compromisos, y los datos de perfil que decidas dar (edad, género, ocupación, país).",
     "deviceData": "Datos técnicos mínimos para que funcione (por ejemplo, la sesión de tu navegador). Si el servicio detecta un riesgo grave en una conversación, guarda un registro de esa alerta vinculado a tu cuenta.",
+    "memoryData": "Si activas «Recordar mis compromisos» (apagado por defecto, desde los 18 años), guardamos frases tuyas sobre lo que querías lograr, lo que harías, cuándo y lo que aprendiste, para retomarlas en la siguiente sesión. Intentamos no guardar nada sobre salud, fe, sexualidad, abuso, crisis ni datos de otras personas, pero el filtro puede fallar. Puedes verlo y borrarlo en Ajustes.",
     "section3Title": "3. Con quién se procesa",
     "section3Intro": "Lo que escribes se envía a proveedores externos para generar las respuestas. Estos proveedores están en Estados Unidos:",
     "usePoint1": "Un proveedor de inteligencia artificial (hoy OpenAI) recibe tus mensajes y los datos de perfil para responderte.",
@@ -154,7 +167,7 @@
     "section5Text": "Puedes descargar todos tus datos y eliminar tu cuenta desde esta pantalla (Privacidad y Seguridad). Eliminar la cuenta borra tus conversaciones, metas y alertas, y no se puede deshacer. Las copias de seguridad del servicio pueden conservar tus datos durante un tiempo limitado.",
     "section6Title": "6. Edad mínima",
     "section6Text": "El servicio es para personas de 16 años o más. Si tienes 16 o 17 años, debes contar con la autorización de tu madre, padre o tutor.",
-    "lastUpdated": "Última actualización: 10 de diciembre de 2026 (borrador en revisión)",
+    "lastUpdated": "Última actualización: 25 de diciembre de 2026 (borrador en revisión)",
     "exportData": "Descargar mis datos",
     "exportDataHelp": "Un archivo con todo lo que el servicio guarda sobre ti",
     "exportingData": "Preparando tu archivo…",

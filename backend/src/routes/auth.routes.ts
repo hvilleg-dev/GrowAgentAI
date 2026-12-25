@@ -16,6 +16,7 @@ import {
 } from '@/middleware/auth.middleware';
 import { consumeTwoFactorToken } from '@/utils/twoFactorTokenStore';
 import { exportAccountData, deleteAccount } from '@/utils/accountData';
+import { clearMemory, listMemory, memoryActive, memoryAvailable } from '@/services/coaching/sessionMemory';
 import { createRateLimiter, clientIp } from '@/middleware/rateLimit';
 import { parseCountry } from '@/utils/validators';
 import { checkAge, isParentalConsentGiven, parseAge, MIN_AGE } from '@/config/ageGate';
@@ -513,6 +514,55 @@ export function createAuthRoutes(): Router {
       res.status(200).json({ message: '2FA disabled' });
     } catch (error) {
       logger.error('Disable 2FA error:', error);
+      next(error);
+    }
+  });
+
+  // Memory between sessions: see what is kept, turn it on or off, erase it.
+  router.get('/memory', authMiddleware, async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const usuario = await usuarioRepo.findOne({ where: { id: (req as AuthRequest).userId as string } });
+      if (!usuario) {
+        res.status(404).json({ error: 'User not found' });
+        return;
+      }
+      res.status(200).json({ enabled: memoryActive(usuario), available: memoryAvailable(usuario), items: await listMemory(usuario.id) });
+    } catch (error) {
+      logger.error('Get memory error:', error);
+      next(error);
+    }
+  });
+
+  router.put('/memory', authMiddleware, async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const enabled = req.body?.enabled;
+      if (typeof enabled !== 'boolean') {
+        res.status(400).json({ error: 'Missing or invalid field: enabled' });
+        return;
+      }
+      const usuario = await usuarioRepo.findOne({ where: { id: (req as AuthRequest).userId as string } });
+      if (!usuario) {
+        res.status(404).json({ error: 'User not found' });
+        return;
+      }
+      if (enabled && !memoryAvailable(usuario)) {
+        res.status(403).json({ error: 'Memory is available from age 18', code: 'MEMORY_ADULTS_ONLY' });
+        return;
+      }
+      await usuarioRepo.update({ id: usuario.id }, { memoriaActivadaEn: enabled ? new Date() : null });
+      res.status(200).json({ enabled });
+    } catch (error) {
+      logger.error('Update memory error:', error);
+      next(error);
+    }
+  });
+
+  router.delete('/memory', authMiddleware, async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      await clearMemory((req as AuthRequest).userId as string);
+      res.status(200).json({ message: 'Memory deleted' });
+    } catch (error) {
+      logger.error('Delete memory error:', error);
       next(error);
     }
   });

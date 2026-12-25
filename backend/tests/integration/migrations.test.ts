@@ -62,7 +62,8 @@ const AFTER_PROGRESS = [
   'AddCostAccountingColumns1796849448363',
   'DetachCostsFromDeletedSessions1796853000000',
   'AddRagTraceToMessages1796855000000',
-  'AddParentalConsentToUsers1796857000000'
+  'AddParentalConsentToUsers1796857000000',
+  'AddSessionMemory1796860000000'
 ];
 /** How many migrations have to be reverted to take the schema back to the state before the Progress Engine. */
 const REVERT_TO_BEFORE_PROGRESS = PROGRESS_MIGRATIONS.length + AFTER_PROGRESS.length;

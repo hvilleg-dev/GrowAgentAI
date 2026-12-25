@@ -16,6 +16,7 @@ import { MAX_CHAT_MESSAGE_LENGTH } from '@/utils/validators';
 import { getCoachingPhase, getCoachingPhaseStep, getLegacyStageForPhase } from '@/types/coaching';
 import { parseCoachingState } from '@/services/CoachingStateParser';
 import { gatePhase } from '@/services/coaching/phaseGate';
+import { filterMemory, listMemory, memoryActive, memoryContext, memoryInstruction, mergeMemory } from '@/services/coaching/sessionMemory';
 import * as Sentry from '@sentry/node';
 import logger from '@/utils/logger';
 import { isBlockingLevel, type CrisisAssessment } from '@/services/crisis/types';
@@ -255,7 +256,13 @@ ${usuario.ocupacion ? `- Ocupación: ${usuario.ocupacion}` : ''}
       const saving = budget.state === 'exceeded';
       const savingContext = saving ? `
 ${getDegradedInstruction(toSafetyLanguage(usuario.idioma))}` : '';
-      const userContext = `${kbSystemPrompt}${processContext}${goalContext}${knowledgeContext}${supportiveContext}${savingContext}`;
+      // Memory between sessions: only if the person turned it on, and never in a turn of distress.
+      const remember = !needsSupportiveTone && memoryActive(usuario);
+      const memoryLanguage = isEnglish ? 'en' : 'es';
+      const rememberedContext = remember
+        ? `${memoryContext((await listMemory(usuario.id, { exceptSessionId: sessionId, limit: 1 }))[0], memoryLanguage)}${memoryInstruction(memoryLanguage)}`
+        : '';
+      const userContext = `${kbSystemPrompt}${processContext}${rememberedContext}${goalContext}${knowledgeContext}${supportiveContext}${savingContext}`;
 
       // Get AI response with full conversation history
       const response = await this.router.route(
@@ -288,6 +295,14 @@ ${getDegradedInstruction(toSafetyLanguage(usuario.idioma))}` : '';
         }
       }
       const resultingPhase = getCoachingPhase(sesion.etapaActual);
+
+      if (remember) {
+        const kept = filterMemory(parsedResponse.memory, [...priorMessages.filter(m => m.rol === 'usuario').map(m => m.contenido), message]);
+        if (kept) {
+          sesion.memoria = mergeMemory(sesion.memoria, kept) as Record<string, string>;
+          await sesionRepo.update({ id: sessionId }, { memoria: sesion.memoria });
+        }
+      }
 
       // Per-turn telemetry (C-2): never includes message content. Without it there is
       // no way to know whether the model follows the <GROW_STATE> protocol.

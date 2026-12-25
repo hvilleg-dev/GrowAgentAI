@@ -34,17 +34,23 @@ function normalize(text: string): string {
     .trim();
 }
 
+/**
+ * The message of the person that contains the quote, or undefined. Whole words only, and inside one message: pieces of
+ * two messages do not make a sentence the person said. A single letter would be "found" in almost anything.
+ */
+export function quoteSource(personMessages: string[], quote: string | undefined): string | undefined {
+  const needle = normalize(quote ?? '');
+  if (needle.length < 2) return undefined;
+  return personMessages.find(message => ` ${normalize(message)} `.includes(` ${needle} `));
+}
+
 export function gatePhase(input: PhaseGateInput): { phase: CoachingPhase; reason: PhaseGateReason } {
   const { current, proposed, evidence, personMessages, distress } = input;
   if (!proposed || proposed === current) return { phase: current, reason: 'stay' };
   if (ORDER.indexOf(proposed) < ORDER.indexOf(current)) return { phase: proposed, reason: 'back' };
   if (distress) return { phase: current, reason: 'distress' };
 
-  const quote = normalize(evidence ?? '');
-  // A single letter would be "found" in almost anything.
-  if (quote.length < 2) return { phase: current, reason: 'no_evidence' };
-
-  // Whole words only, and inside one message: pieces of two messages do not make a sentence the person said.
-  const found = personMessages.some(message => ` ${normalize(message)} `.includes(` ${quote} `));
+  if (normalize(evidence ?? '').length < 2) return { phase: current, reason: 'no_evidence' };
+  const found = quoteSource(personMessages, evidence) !== undefined;
   return found ? { phase: proposed, reason: 'forward' } : { phase: current, reason: 'evidence_not_found' };
 }
