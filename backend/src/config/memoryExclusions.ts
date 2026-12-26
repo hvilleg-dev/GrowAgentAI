@@ -12,19 +12,24 @@ const EXCLUDED_STEMS = [
   // health
   'salud', 'medic', 'doctor', 'hospital', 'clinic', 'enferm', 'diagnos', 'terap', 'psicolog', 'psiquiatr', 'ansiedad',
   'ansios', 'depres', 'panico', 'pastilla', 'cancer', 'diabet', 'embaraz', 'aborto', 'adicc', 'alcohol', 'droga', 'fumar',
-  'dieta', 'peso', 'adelgaz', 'discapacid', 'health', 'illness', 'disease', 'therap', 'psych', 'anxi', 'depress',
-  'panic', 'pill', 'pregnan', 'abortion', 'addict', 'drug', 'smok', 'diet', 'weight', 'disabil',
+  'dieta', 'adelgaz', 'discapacid', 'health', 'illness', 'disease', 'therap', 'psych', 'anxi', 'depress',
+  'panic', 'pregnan', 'abortion', 'addict', 'drug', 'smok', 'diet', 'weight', 'disabil',
   // sexuality
-  'sex', 'gay', 'lesbian', 'bisexual', 'transgen', 'porn', 'masturb', 'intim', 'orientacion',
+  'sexual', 'homosex', 'heterosex', 'transex', 'gay', 'lesbian', 'bisexual', 'transgen', 'porn', 'masturb', 'intim', 'orientacion',
   // abuse and violence
-  'abus', 'golpe', 'pega', 'violen', 'violac', 'maltrat', 'acos', 'amenaz', 'agred', 'agresi', 'hit me', 'beat', 'rape',
+  'abus', 'golpe', 'pega', 'violen', 'violac', 'maltrat', 'acoso', 'acosa', 'amenaz', 'agred', 'agresi', 'hit me', 'rape',
   'harass', 'bully', 'threat', 'assault',
   // crisis and distress
   'suicid', 'matarme', 'morir', 'muert', 'autolesi', 'cortarme', 'hacerme dano', 'desesper', 'no puedo mas', 'crisis',
-  'kill', 'die', 'dying', 'death', 'self harm', 'hurt myself', 'hopeless', 'desperate'
+  'kill', 'dying', 'death', 'self harm', 'hurt myself', 'hopeless', 'desperate',
+  // more health terms
+  'bipolar', 'insulin', 'esquizo', 'schizo', 'tdah', 'adhd', 'autis', 'tumor', 'cirug', 'surgery', 'hormon'
 ];
 
-const EXCLUDED = new RegExp(`(^|[^\\p{L}])(${EXCLUDED_STEMS.join('|')})`, 'u');
+/** Short words matched only whole: as beginnings they would also drop "diez", "sexto" or "pillow". */
+const EXCLUDED_WORDS = ['sex', 'sexo', 'trans', 'queer', 'vih', 'hiv', 'sida', 'peso', 'pill', 'pills', 'die', 'dies', 'died', 'beat', 'acoso'];
+
+const EXCLUDED = new RegExp(`(^|[^\\p{L}])((${EXCLUDED_STEMS.join('|')})|(${EXCLUDED_WORDS.join('|')})(?![\\p{L}]))`, 'u');
 /** English days and months are written with a capital and name nobody. */
 const CALENDAR = /^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|January|February|March|April|May|June|July|August|September|October|November|December|I|I'm|I'll|I've|I'd)$/;
 

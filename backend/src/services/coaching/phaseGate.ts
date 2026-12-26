@@ -35,13 +35,13 @@ function normalize(text: string): string {
 }
 
 /**
- * The message of the person that contains the quote, or undefined. Whole words only, and inside one message: pieces of
+ * Every message of the person that contains the quote. Whole words only, and inside one message: pieces of
  * two messages do not make a sentence the person said. A single letter would be "found" in almost anything.
  */
-export function quoteSource(personMessages: string[], quote: string | undefined): string | undefined {
+export function quoteSources(personMessages: string[], quote: string | undefined): string[] {
   const needle = normalize(quote ?? '');
-  if (needle.length < 2) return undefined;
-  return personMessages.find(message => ` ${normalize(message)} `.includes(` ${needle} `));
+  if (needle.length < 2) return [];
+  return personMessages.filter(message => ` ${normalize(message)} `.includes(` ${needle} `));
 }
 
 export function gatePhase(input: PhaseGateInput): { phase: CoachingPhase; reason: PhaseGateReason } {
@@ -51,6 +51,6 @@ export function gatePhase(input: PhaseGateInput): { phase: CoachingPhase; reason
   if (distress) return { phase: current, reason: 'distress' };
 
   if (normalize(evidence ?? '').length < 2) return { phase: current, reason: 'no_evidence' };
-  const found = quoteSource(personMessages, evidence) !== undefined;
+  const found = quoteSources(personMessages, evidence).length > 0;
   return found ? { phase: proposed, reason: 'forward' } : { phase: current, reason: 'evidence_not_found' };
 }

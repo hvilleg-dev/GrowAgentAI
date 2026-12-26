@@ -57,6 +57,10 @@ export class Sesion {
   @Column({ type: 'jsonb', nullable: true })
   memoria?: Record<string, string> | null;
 
+  /** Set once a turn of this session showed distress: nothing of it is remembered. */
+  @Column({ type: 'boolean', default: false })
+  memoriaBloqueada: boolean;
+
   @CreateDateColumn()
   criadaEn: Date;
 

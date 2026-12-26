@@ -1,7 +1,7 @@
 import { AppDataSource } from '@/database/db';
 import { ADULT_AGE } from '@/config/ageGate';
 import { isExcludedFromMemory } from '@/config/memoryExclusions';
-import { quoteSource } from '@/services/coaching/phaseGate';
+import { quoteSources } from '@/services/coaching/phaseGate';
 
 /**
  * What a person asked the coach to remember from one session to the next. Off unless they turn it on, adults only in
@@ -26,18 +26,32 @@ export function filterMemory(proposal: SessionMemory | undefined, personMessages
   for (const field of MEMORY_FIELDS) {
     const value = proposal?.[field]?.trim();
     if (!value || value.length > MEMORY_MAX_CHARS) continue;
-    const source = quoteSource(personMessages, value);
-    if (source === undefined || isExcludedFromMemory(value) || isExcludedFromMemory(source)) continue;
+    const sources = quoteSources(personMessages, value);
+    if (sources.length === 0 || isExcludedFromMemory(value) || sources.some(isExcludedFromMemory)) continue;
     kept[field] = value;
   }
   return Object.keys(kept).length > 0 ? kept : null;
 }
 
-/** New words replace old ones; a new step does not keep the date of the previous one. */
-export function mergeMemory(previous: SessionMemory | null | undefined, next: SessionMemory): SessionMemory {
-  const base: SessionMemory = { ...(previous ?? {}) };
-  if (next.step && next.step !== base.step) delete base.when;
-  return { ...base, ...next };
+/**
+ * Saves in one statement, against what is in the database now: the person may have erased or turned off the memory
+ * while the model was answering. New words replace old ones, and a new step does not keep the date of the previous one.
+ */
+export async function saveMemory(sessionId: string, next: SessionMemory): Promise<void> {
+  await AppDataSource.query(
+    `UPDATE sesiones s SET memoria =
+       (CASE WHEN $2::jsonb->>'step' IS DISTINCT FROM s.memoria->>'step' AND $2::jsonb ? 'step'
+             THEN COALESCE(s.memoria, '{}'::jsonb) - 'when' ELSE COALESCE(s.memoria, '{}'::jsonb) END) || $2::jsonb
+       FROM usuarios u
+      WHERE s.id = $1 AND u.id = s."usuarioId" AND u."memoriaActivadaEn" IS NOT NULL
+        AND s."safetyHold" = false AND s."memoriaBloqueada" = false`,
+    [sessionId, JSON.stringify(next)]
+  );
+}
+
+/** A session with a moment of distress keeps nothing, neither then nor in its calmer turns. */
+export async function blockMemory(sessionId: string): Promise<void> {
+  await AppDataSource.query('UPDATE sesiones SET memoria = NULL, "memoriaBloqueada" = true WHERE id = $1', [sessionId]);
 }
 
 export interface RememberedSession extends SessionMemory {

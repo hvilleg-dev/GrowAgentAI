@@ -1,5 +1,5 @@
 import { isExcludedFromMemory } from '@/config/memoryExclusions';
-import { filterMemory, memoryActive, memoryContext, mergeMemory } from '@/services/coaching/sessionMemory';
+import { filterMemory, memoryActive, memoryContext } from '@/services/coaching/sessionMemory';
 import { parseCoachingState } from '@/services/CoachingStateParser';
 
 describe('what may be remembered', () => {
@@ -7,7 +7,9 @@ describe('what may be remembered', () => {
     'voy a caminar veinte minutos',
     'el viernes reviso mi presupuesto',
     'I will send the report on Friday',
-    'Hablaré con mi jefa el jueves'
+    'Hablaré con mi jefa el jueves',
+    'voy a caminar diez minutos',
+    'quiero acostarme antes'
   ])('keeps %p', text => {
     expect(isExcludedFromMemory(text)).toBe(false);
   });
@@ -17,6 +19,9 @@ describe('what may be remembered', () => {
     'quiero bajar de peso',
     'voy a orar cada mañana',
     'le diré que soy gay',
+    'contarle que soy homosexual',
+    'revisar mi insulina',
+    'vivo con VIH',
     'denunciaré que me pega',
     'no quiero morir',
     'I will see my therapist',
@@ -38,8 +43,8 @@ describe('what may be remembered', () => {
     expect(filterMemory({ when: 'el lunes' }, ['Empiezo la terapia el lunes'])).toBeNull();
   });
 
-  it('does not keep the date of a previous step', () => {
-    expect(mergeMemory({ step: 'a', when: 'lunes', result: 'r' }, { step: 'b' })).toEqual({ step: 'b', result: 'r' });
+  it('checks every message that holds the phrase', () => {
+    expect(filterMemory({ when: 'el lunes' }, ['Lo hago el lunes', 'La terapia es el lunes'])).toBeNull();
   });
 
   it('is active only for an adult who turned it on', () => {

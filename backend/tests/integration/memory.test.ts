@@ -80,6 +80,41 @@ describe('Memory between sessions', () => {
     expect((await read()).body.items).toEqual([]);
   });
 
+  it('keeps nothing of a session that had a moment of distress, even in its calmer turns', async () => {
+    await enable();
+    coachProposes({ step: 'salir a caminar' });
+    await send('Voy a salir a caminar');
+    await send('Me siento desesperado y no sé qué hacer');
+    await send('Ya estoy mejor, voy a salir a caminar');
+
+    expect((await read()).body.items).toEqual([]);
+  });
+
+  it('does not keep the date of a previous step', async () => {
+    await enable();
+    coachProposes({ step: 'ordenar mi escritorio', when: 'el sábado' });
+    await send('Voy a ordenar mi escritorio el sábado');
+    coachProposes({ step: 'pintar la puerta' });
+    await send('Mejor voy a pintar la puerta');
+
+    expect((await read()).body.items[0]).toMatchObject({ step: 'pintar la puerta' });
+    expect((await read()).body.items[0]).not.toHaveProperty('when');
+  });
+
+  it('does not bring back a memory turned off while the coach was answering', async () => {
+    await enable();
+    coachProposes({ step: 'ordenar mi escritorio' });
+    const route = provider.route.bind(provider);
+    const spy = jest.spyOn(provider, 'route').mockImplementationOnce(async (...args: Parameters<typeof provider.route>) => {
+      await enable(false);
+      return route(...args);
+    });
+    await send('Voy a ordenar mi escritorio');
+    spy.mockRestore();
+
+    expect((await read()).body.items).toEqual([]);
+  });
+
   it('stops using it when turned off, and erases it on request', async () => {
     await enable();
     coachProposes({ step: 'ordenar mi escritorio' });
