@@ -8,6 +8,7 @@ import type { Theme, Language } from '@/types'
 import { apiClient } from '@/services/apiClient'
 import PasswordInput from '@/components/PasswordInput'
 import CountrySelect from '@/components/CountrySelect'
+import MemorySettings from '@/components/MemorySettings'
 import { isSafetyCountry } from '@/config/safetyCountries'
 import { setUser, logout } from '@/store/slices/authSlice'
 import DisableTwoFactorForm, { type DisableTwoFactorCredentials } from '@/components/DisableTwoFactorForm'
@@ -552,6 +553,8 @@ export default function SettingsPage() {
           </div>
         </div>
 
+        <MemorySettings />
+
         {/* Privacy & Security */}
         <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
           <h2 className="text-lg sm:text-xl font-semibold text-gray-900 dark:text-gray-100 mb-4">
@@ -802,6 +805,7 @@ export default function SettingsPage() {
                     <li>{t('profile.personalData')}</li>
                     <li>{t('profile.usageData')}</li>
                     <li>{t('profile.deviceData')}</li>
+                    <li>{t('profile.memoryData')}</li>
                   </ul>
                 </section>
 

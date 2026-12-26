@@ -16,6 +16,7 @@ import { MAX_CHAT_MESSAGE_LENGTH } from '@/utils/validators';
 import { getCoachingPhase, getCoachingPhaseStep, getLegacyStageForPhase } from '@/types/coaching';
 import { parseCoachingState } from '@/services/CoachingStateParser';
 import { gatePhase } from '@/services/coaching/phaseGate';
+import { filterMemory, listMemory, memoryActive, memoryContext, memoryInstruction, saveMemory, blockMemory } from '@/services/coaching/sessionMemory';
 import * as Sentry from '@sentry/node';
 import logger from '@/utils/logger';
 import { isBlockingLevel, type CrisisAssessment } from '@/services/crisis/types';
@@ -255,7 +256,15 @@ ${usuario.ocupacion ? `- Ocupación: ${usuario.ocupacion}` : ''}
       const saving = budget.state === 'exceeded';
       const savingContext = saving ? `
 ${getDegradedInstruction(toSafetyLanguage(usuario.idioma))}` : '';
-      const userContext = `${kbSystemPrompt}${processContext}${goalContext}${knowledgeContext}${supportiveContext}${savingContext}`;
+      // Memory between sessions: only if the person turned it on, and never in a turn of distress.
+      // Marked even while the memory is off: it can be turned on later in the same session.
+      if (crisis.level === 'DISTRESS') await blockMemory(sessionId);
+      const remember = !needsSupportiveTone && !sesion.memoriaBloqueada && memoryActive(usuario);
+      const memoryLanguage = isEnglish ? 'en' : 'es';
+      const rememberedContext = remember
+        ? `${memoryContext((await listMemory(usuario.id, { exceptSessionId: sessionId, limit: 1 }))[0], memoryLanguage)}${memoryInstruction(memoryLanguage)}`
+        : '';
+      const userContext = `${kbSystemPrompt}${processContext}${rememberedContext}${goalContext}${knowledgeContext}${supportiveContext}${savingContext}`;
 
       // Get AI response with full conversation history
       const response = await this.router.route(
@@ -283,11 +292,17 @@ ${getDegradedInstruction(toSafetyLanguage(usuario.idioma))}` : '';
         if (sesion.etapaActual !== nextLegacyStage) {
           sesion.etapaActual = nextLegacyStage;
           sesion.actualizadaEn = new Date();
-          await sesionRepo.save(sesion);
+          // Only these columns: saving the whole entity would write back what changed while the model was answering.
+          await sesionRepo.update({ id: sessionId }, { etapaActual: nextLegacyStage, actualizadaEn: sesion.actualizadaEn });
           phaseChanged = true;
         }
       }
       const resultingPhase = getCoachingPhase(sesion.etapaActual);
+
+      if (remember) {
+        const kept = filterMemory(parsedResponse.memory, [...priorMessages.filter(m => m.rol === 'usuario').map(m => m.contenido), message]);
+        if (kept) await saveMemory(sessionId, kept);
+      }
 
       // Per-turn telemetry (C-2): never includes message content. Without it there is
       // no way to know whether the model follows the <GROW_STATE> protocol.
@@ -412,7 +427,7 @@ ${getDegradedInstruction(toSafetyLanguage(usuario.idioma))}` : '';
       await AppDataSource.transaction(async manager => {
         await manager.save(userMessage);
         await manager.save(alert);
-        await manager.update(Sesion, { id: sessionId }, { safetyHold: true });
+        await manager.update(Sesion, { id: sessionId }, { safetyHold: true, memoria: null });
         await manager.save(safetyMessage);
       });
       sesion.safetyHold = true;
